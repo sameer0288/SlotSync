@@ -1,0 +1,210 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+using SlotSync.API.Infrastructure;
+using SlotSync.Application.Analytics;
+using SlotSync.Application.Auth;
+using SlotSync.Application.Availability;
+using SlotSync.Application.Bookings;
+using SlotSync.Application.Catalog;
+using SlotSync.Application.Common;
+using SlotSync.Application.Payments;
+using SlotSync.Application.Resources;
+using SlotSync.Application.Users;
+using SlotSync.Infrastructure.Integrations;
+
+namespace SlotSync.API.Controllers;
+
+// Controllers are thin: HTTP in -> call a service -> HTTP out. Business logic lives in Application.
+// [ApiController] automatically returns 400 with details when DataAnnotations validation fails.
+
+[ApiController, Route("api/auth"), EnableRateLimiting("auth")]
+public class AuthController(AuthService auth) : ControllerBase
+{
+    [HttpPost("register")]
+    public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await auth.RegisterAsync(request, ct));
+
+    [HttpPost("login")]
+    public Task<AuthResponse> Login(LoginRequest request, CancellationToken ct) => auth.LoginAsync(request, ct);
+
+    // JWTs are stateless, so "logout" = the client deletes its token. Tokens are short-lived (2h) to limit exposure.
+    [Authorize, HttpGet("me"), DisableRateLimiting]
+    public Task<UserDto> Me(CancellationToken ct) => auth.MeAsync(ct);
+}
+
+[ApiController, Route("api")]
+public class CatalogController(CatalogService catalog) : ControllerBase
+{
+    [HttpGet("cities")]
+    public Task<List<CityDto>> Cities(CancellationToken ct) => catalog.CitiesAsync(ct);
+
+    [HttpGet("categories")]
+    public Task<List<CategoryDto>> Categories(CancellationToken ct) => catalog.CategoriesAsync(ct);
+
+    [HttpGet("locations")]
+    public Task<List<LocationDto>> Locations([FromQuery] int? cityId, CancellationToken ct) => catalog.LocationsAsync(cityId, false, ct);
+
+    [Authorize(Policy = Policies.HostOrAdmin), HttpGet("locations/mine")]
+    public Task<List<LocationDto>> MyLocations(CancellationToken ct) => catalog.LocationsAsync(null, true, ct);
+
+    [Authorize(Policy = Policies.HostOrAdmin), HttpPost("locations")]
+    public async Task<ActionResult<LocationDto>> CreateLocation(SaveLocationRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await catalog.CreateLocationAsync(request, ct));
+
+    [Authorize(Policy = Policies.HostOrAdmin), HttpPut("locations/{id:int}")]
+    public Task<LocationDto> UpdateLocation(int id, SaveLocationRequest request, CancellationToken ct) =>
+        catalog.UpdateLocationAsync(id, request, ct);
+}
+
+[ApiController, Route("api/resources")]
+public class ResourcesController(ResourceService resources) : ControllerBase
+{
+    // Public: anyone can browse the marketplace.
+    [HttpGet]
+    public Task<PagedResult<ResourceListItemDto>> Search([FromQuery] ResourceQuery query, CancellationToken ct) =>
+        resources.SearchAsync(query with { Mine = false }, ct);
+
+    [Authorize(Policy = Policies.HostOrAdmin), HttpGet("mine")]
+    public Task<PagedResult<ResourceListItemDto>> Mine([FromQuery] ResourceQuery query, CancellationToken ct) =>
+        resources.SearchAsync(query with { Mine = true }, ct);
+
+    [HttpGet("{id:int}")]
+    public Task<ResourceDetailDto> Get(int id, CancellationToken ct) => resources.GetAsync(id, ct);
+
+    [HttpGet("{id:int}/schedule")]
+    public Task<List<BusyBlockDto>> Schedule(int id, [FromQuery] DateTime fromUtc, [FromQuery] DateTime toUtc, CancellationToken ct) =>
+        resources.ScheduleAsync(id, fromUtc, toUtc, ct);
+
+    [Authorize(Policy = Policies.HostOrAdmin), HttpPost]
+    public async Task<ActionResult<ResourceDetailDto>> Create(SaveResourceRequest request, CancellationToken ct)
+    {
+        var created = await resources.CreateAsync(request, ct);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created); // 201 + Location header
+    }
+
+    [Authorize(Policy = Policies.HostOrAdmin), HttpPut("{id:int}")]
+    public Task<ResourceDetailDto> Update(int id, SaveResourceRequest request, CancellationToken ct) => resources.UpdateAsync(id, request, ct);
+
+    [Authorize(Policy = Policies.HostOrAdmin), HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        await resources.DeactivateAsync(id, ct);
+        return NoContent();
+    }
+}
+
+[ApiController, Route("api/availability")]
+public class AvailabilityController(AvailabilityService availability) : ControllerBase
+{
+    // GET because it only reads: /api/availability?resourceId=3&date=2026-12-02
+    [HttpGet]
+    public Task<DayAvailabilityDto> ForResource([FromQuery] int resourceId, [FromQuery] DateOnly date, CancellationToken ct) =>
+        availability.ForResourceAsync(resourceId, date, ct);
+
+    // POST because the search has many optional criteria (a body is cleaner than a long query string).
+    [HttpPost("search")]
+    public Task<List<ResourceSlotsDto>> Search(AvailabilitySearchRequest request, CancellationToken ct) =>
+        availability.SearchAsync(request, ct);
+}
+
+[ApiController, Route("api/bookings"), Authorize]
+public class BookingsController(BookingService bookings, PaymentService payments) : ControllerBase
+{
+    [Authorize(Policy = Policies.HostOrAdmin), HttpGet]
+    public Task<PagedResult<BookingDto>> List([FromQuery] BookingQuery query, CancellationToken ct) => bookings.ListAsync(query, ct);
+
+    [HttpGet("my")]
+    public Task<PagedResult<BookingDto>> Mine([FromQuery] BookingQuery query, CancellationToken ct) => bookings.MineAsync(query, ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<BookingDto> Get(Guid id, CancellationToken ct) => bookings.GetAsync(id, ct);
+
+    // Creates a Pending booking that holds the slot for 15 minutes until paid. 409 if the slot is taken.
+    [HttpPost, EnableRateLimiting("writes")]
+    public async Task<ActionResult<BookingDto>> Create(CreateBookingRequest request, CancellationToken ct)
+    {
+        var created = await bookings.CreateAsync(request, ct);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+    }
+
+    [HttpPut("{id:guid}"), EnableRateLimiting("writes")]
+    public Task<BookingDto> Update(Guid id, UpdateBookingRequest request, CancellationToken ct) => bookings.UpdateAsync(id, request, ct);
+
+    // DELETE = cancel. The row is kept (status Cancelled) for history, refunds and analytics.
+    [HttpDelete("{id:guid}")]
+    public Task<BookingDto> Cancel(Guid id, CancellationToken ct) => bookings.CancelAsync(id, ct);
+
+    [HttpPost("{id:guid}/pay"), EnableRateLimiting("writes")]
+    public Task<PaymentDto> Pay(Guid id, PayRequest request, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
+    {
+        var key = string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 100 ? Guid.NewGuid().ToString("N") : idempotencyKey;
+        return payments.PayAsync(id, request, key, ct);
+    }
+
+    [HttpGet("{id:guid}/payments")]
+    public Task<List<PaymentDto>> Payments(Guid id, CancellationToken ct) => payments.ForBookingAsync(id, ct);
+}
+
+[ApiController, Route("api/analytics"), Authorize(Policy = Policies.HostOrAdmin)]
+public class AnalyticsController(AnalyticsService analytics) : ControllerBase
+{
+    [HttpGet("overview")]
+    public Task<OverviewDto> Overview([FromQuery] AnalyticsRange range, CancellationToken ct) => analytics.OverviewAsync(range, ct);
+
+    [HttpGet("bookings")]
+    public Task<List<DayCountDto>> Bookings([FromQuery] AnalyticsRange range, CancellationToken ct) => analytics.BookingsByDayAsync(range, ct);
+
+    [HttpGet("peak-hours")]
+    public Task<List<HourCountDto>> PeakHours([FromQuery] AnalyticsRange range, CancellationToken ct) => analytics.PeakHoursAsync(range, ct);
+
+    [HttpGet("resource-utilization")]
+    public Task<List<ResourceUtilizationDto>> Utilization([FromQuery] AnalyticsRange range, CancellationToken ct) =>
+        analytics.ResourceUtilizationAsync(range, ct);
+
+    [HttpGet("cities")]
+    public Task<List<CityStatsDto>> Cities([FromQuery] AnalyticsRange range, CancellationToken ct) => analytics.ByCityAsync(range, ct);
+}
+
+[ApiController, Route("api/users"), Authorize(Policy = Policies.Admin)]
+public class UsersController(UserService users) : ControllerBase
+{
+    [HttpGet]
+    public Task<PagedResult<UserDto>> List([FromQuery] UserQuery query, CancellationToken ct) => users.ListAsync(query, ct);
+
+    [HttpPut("{id:guid}")]
+    public Task<UserDto> Update(Guid id, UpdateUserRequest request, CancellationToken ct) => users.UpdateAsync(id, request, ct);
+
+    [HttpGet("/api/audit-logs")]
+    public Task<PagedResult<AuditLogDto>> AuditLogs([FromQuery] int page = 1, [FromQuery] int pageSize = 30, CancellationToken ct = default) =>
+        users.AuditLogsAsync(page, pageSize, ct);
+}
+
+public record CalendarWebhook(string ExternalEventId, string EventType);
+
+// Receives change notifications from the (simulated) calendar provider. Real providers sign their
+// webhooks; here a shared secret header stands in for that signature check.
+[ApiController, Route("api/integrations/calendar")]
+public class CalendarWebhookController(IOptions<CalendarOptions> options, IAppDbContext db, TimeProvider clock,
+    ILogger<CalendarWebhookController> logger) : ControllerBase
+{
+    [HttpPost("webhook")]
+    public async Task<IActionResult> Webhook(CalendarWebhook body, [FromHeader(Name = "X-Webhook-Secret")] string? secret, CancellationToken ct)
+    {
+        var expected = options.Value.WebhookSecret;
+        if (string.IsNullOrEmpty(expected) || secret is null ||
+            !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(expected)))
+        {
+            logger.LogWarning("Calendar webhook rejected: bad secret from {Ip}", HttpContext.Connection.RemoteIpAddress);
+            return Unauthorized();
+        }
+
+        db.Audit(null, $"calendar.webhook.{body.EventType}", "CalendarEvent", body.ExternalEventId, clock.UtcNow());
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Calendar webhook {EventType} for {EventId}", body.EventType, body.ExternalEventId);
+        return Accepted();
+    }
+}

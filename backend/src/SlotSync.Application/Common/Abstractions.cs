@@ -1,0 +1,64 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using SlotSync.Domain.Entities;
+using SlotSync.Domain.Enums;
+
+namespace SlotSync.Application.Common;
+
+// The Application layer talks to "a database" through this interface.
+// Infrastructure's AppDbContext implements it with SQL Server; tests implement it with SQLite.
+public interface IAppDbContext
+{
+    DbSet<User> Users { get; }
+    DbSet<City> Cities { get; }
+    DbSet<Location> Locations { get; }
+    DbSet<ResourceCategory> ResourceCategories { get; }
+    DbSet<Resource> Resources { get; }
+    DbSet<AvailabilityRule> AvailabilityRules { get; }
+    DbSet<Booking> Bookings { get; }
+    DbSet<Payment> Payments { get; }
+    DbSet<AuditLog> AuditLogs { get; }
+    DbSet<CalendarSyncJob> CalendarSyncJobs { get; }
+    ChangeTracker ChangeTracker { get; }
+    Task<int> SaveChangesAsync(CancellationToken ct = default);
+}
+
+// Who is calling? Implemented in the API layer from the JWT claims.
+public interface ICurrentUser
+{
+    Guid? UserId { get; }
+    UserRole? Role { get; }
+}
+
+public interface IPasswordHasher
+{
+    string Hash(string password);
+    bool Verify(string hash, string password);
+}
+
+public interface ITokenService
+{
+    (string Token, DateTime ExpiresAtUtc) CreateToken(User user);
+}
+
+public record ChargeRequest(Guid PaymentId, long AmountMinor, string Currency, string IdempotencyKey, string? TestOutcome);
+public record GatewayResult(bool Success, string? Reference, string? Error);
+
+public interface IPaymentGateway
+{
+    string Name { get; }
+    Task<GatewayResult> ChargeAsync(ChargeRequest request, CancellationToken ct);
+    Task<GatewayResult> RefundAsync(string providerReference, long amountMinor, string idempotencyKey, CancellationToken ct);
+}
+
+public record CalendarEvent(Guid BookingId, string Title, string Location, DateTime StartUtc, DateTime EndUtc, string AttendeeEmail);
+
+public interface ICalendarProvider
+{
+    string Name { get; }
+    Task<string> CreateEventAsync(CalendarEvent e, CancellationToken ct);
+    Task UpdateEventAsync(string externalEventId, CalendarEvent e, CancellationToken ct);
+    Task DeleteEventAsync(string externalEventId, CancellationToken ct);
+}
+
+public class AuthenticationFailedException(string message) : Exception(message);
