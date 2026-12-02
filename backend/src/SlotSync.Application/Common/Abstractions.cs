@@ -30,6 +30,11 @@ public interface IAppDbContext
     DbSet<UserWarehouse> UserWarehouses { get; }
     DbSet<ProductCategory> ProductCategories { get; }
     DbSet<Product> Products { get; }
+    DbSet<InventoryBalance> InventoryBalances { get; }
+    DbSet<InventoryTransaction> InventoryTransactions { get; }
+    DbSet<StockAdjustment> StockAdjustments { get; }
+    DbSet<StockTransfer> StockTransfers { get; }
+    DbSet<StockCount> StockCounts { get; }
     ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 

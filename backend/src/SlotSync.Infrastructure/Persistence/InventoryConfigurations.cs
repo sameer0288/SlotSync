@@ -49,6 +49,137 @@ internal class ProductCategoryConfig : IEntityTypeConfiguration<ProductCategory>
     }
 }
 
+internal class InventoryBalanceConfig : IEntityTypeConfiguration<InventoryBalance>
+{
+    public void Configure(EntityTypeBuilder<InventoryBalance> e)
+    {
+        // Last line of defence: even a buggy code path cannot store negative or over-reserved stock.
+        e.ToTable(t => t.HasCheckConstraint("CK_InventoryBalances_NonNegative",
+            "[OnHand] >= 0 AND [Reserved] >= 0 AND [Damaged] >= 0 AND [Reserved] <= [OnHand]"));
+        e.Property(x => x.BatchNo).HasMaxLength(40);
+        e.Property(x => x.OnHand).HasPrecision(18, 3);
+        e.Property(x => x.Reserved).HasPrecision(18, 3);
+        e.Property(x => x.Damaged).HasPrecision(18, 3);
+        e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Location).WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+
+        e.HasIndex(x => new { x.ProductId, x.LocationId, x.BatchNo }).IsUnique(); // one balance per product/bin/batch
+        // "Stock in warehouse W" + reservation lookups; INCLUDE makes them index-only.
+        e.HasIndex(x => new { x.WarehouseId, x.ProductId }).IncludeProperties(x => new { x.OnHand, x.Reserved, x.Damaged, x.ExpiryDate });
+        e.HasIndex(x => x.ExpiryDate).HasFilter("[ExpiryDate] IS NOT NULL"); // expiring-stock alerts (M8)
+    }
+}
+
+internal class InventoryTransactionConfig : IEntityTypeConfiguration<InventoryTransaction>
+{
+    public void Configure(EntityTypeBuilder<InventoryTransaction> e)
+    {
+        e.Property(x => x.BatchNo).HasMaxLength(40);
+        e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+        foreach (var p in new[] { nameof(InventoryTransaction.OnHandDelta), nameof(InventoryTransaction.ReservedDelta), nameof(InventoryTransaction.DamagedDelta),
+                     nameof(InventoryTransaction.OnHandAfter), nameof(InventoryTransaction.ReservedAfter), nameof(InventoryTransaction.DamagedAfter) })
+            e.Property<decimal>(p).HasPrecision(18, 3);
+        e.Property(x => x.UnitCost).HasPrecision(18, 2);
+        e.Property(x => x.SourceType).HasMaxLength(40);
+        e.Property(x => x.SourceId).HasMaxLength(64);
+        e.Property(x => x.Reference).HasMaxLength(40);
+        e.Property(x => x.Note).HasMaxLength(300);
+        e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+        e.HasOne<InventoryBalance>().WithMany().HasForeignKey(x => x.BalanceId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Location).WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);
+
+        e.HasIndex(x => new { x.WarehouseId, x.CreatedUtc }).IncludeProperties(x => new { x.Type, x.OnHandDelta, x.ProductId }); // stock-flow chart
+        e.HasIndex(x => new { x.ProductId, x.CreatedUtc });   // product history
+        e.HasIndex(x => new { x.SourceType, x.SourceId });    // "what did document X move?"
+        e.HasIndex(x => x.BalanceId);
+        e.HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
+    }
+}
+
+internal class StockAdjustmentConfig : IEntityTypeConfiguration<StockAdjustment>
+{
+    public void Configure(EntityTypeBuilder<StockAdjustment> e)
+    {
+        e.Property(x => x.Number).HasMaxLength(20);
+        e.Property(x => x.Note).HasMaxLength(500);
+        e.Property(x => x.DecisionNote).HasMaxLength(500);
+        e.Property(x => x.Reason).HasConversion<string>().HasMaxLength(20);
+        e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        e.HasIndex(x => x.Number).IsUnique();
+        e.HasIndex(x => new { x.Status, x.WarehouseId });
+        e.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.AdjustmentId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal class StockAdjustmentLineConfig : IEntityTypeConfiguration<StockAdjustmentLine>
+{
+    public void Configure(EntityTypeBuilder<StockAdjustmentLine> e)
+    {
+        e.Property(x => x.BatchNo).HasMaxLength(40);
+        e.Property(x => x.QuantityChange).HasPrecision(18, 3);
+        e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Location).WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal class StockTransferConfig : IEntityTypeConfiguration<StockTransfer>
+{
+    public void Configure(EntityTypeBuilder<StockTransfer> e)
+    {
+        e.ToTable(t => t.HasCheckConstraint("CK_StockTransfers_DifferentWarehouses", "[FromWarehouseId] <> [ToWarehouseId]"));
+        e.Property(x => x.Number).HasMaxLength(20);
+        e.Property(x => x.Note).HasMaxLength(500);
+        e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        e.HasIndex(x => x.Number).IsUnique();
+        e.HasIndex(x => x.Status);
+        e.HasOne(x => x.FromWarehouse).WithMany().HasForeignKey(x => x.FromWarehouseId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.ToWarehouse).WithMany().HasForeignKey(x => x.ToWarehouseId).OnDelete(DeleteBehavior.Restrict);
+        e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.TransferId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal class StockTransferLineConfig : IEntityTypeConfiguration<StockTransferLine>
+{
+    public void Configure(EntityTypeBuilder<StockTransferLine> e)
+    {
+        e.Property(x => x.BatchNo).HasMaxLength(40);
+        e.Property(x => x.Quantity).HasPrecision(18, 3);
+        e.Property(x => x.QuantityReceived).HasPrecision(18, 3);
+        e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.FromLocation).WithMany().HasForeignKey(x => x.FromLocationId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<WarehouseLocation>().WithMany().HasForeignKey(x => x.ToLocationId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal class StockCountConfig : IEntityTypeConfiguration<StockCount>
+{
+    public void Configure(EntityTypeBuilder<StockCount> e)
+    {
+        e.Property(x => x.Number).HasMaxLength(20);
+        e.Property(x => x.Zone).HasMaxLength(10);
+        e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        e.HasIndex(x => x.Number).IsUnique();
+        e.HasIndex(x => new { x.Status, x.WarehouseId });
+        e.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.StockCountId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal class StockCountLineConfig : IEntityTypeConfiguration<StockCountLine>
+{
+    public void Configure(EntityTypeBuilder<StockCountLine> e)
+    {
+        e.Property(x => x.BatchNo).HasMaxLength(40);
+        e.Property(x => x.SystemQuantity).HasPrecision(18, 3);
+        e.Property(x => x.CountedQuantity).HasPrecision(18, 3);
+        e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Location).WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal class ProductConfig : IEntityTypeConfiguration<Product>
 {
     public void Configure(EntityTypeBuilder<Product> e)

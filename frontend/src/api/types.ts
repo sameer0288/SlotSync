@@ -91,3 +91,37 @@ export interface Warehouse {
   locationCount: number; capacityUnits: number; createdAtUtc: string
 }
 export interface WarehouseLocation { id: number; warehouseId: number; code: string; zone: string; type: LocationType; capacityUnits: number; isActive: boolean }
+
+// ---------------- Inventory (M4) ----------------
+export type MovementType = 'Receipt' | 'Issue' | 'AdjustmentIn' | 'AdjustmentOut' | 'TransferOut' | 'TransferIn' | 'MoveOut' | 'MoveIn' | 'Reserve' | 'Release' | 'Damage' | 'CountCorrection'
+export interface Balance {
+  id: number; productId: number; sku: string; productName: string; unit: UnitOfMeasure; categoryName: string
+  warehouseId: number; warehouseCode: string; locationId: number; locationCode: string; zone: string; locationType: LocationType
+  batchNo: string; expiryDate: string | null; onHand: number; reserved: number; available: number; damaged: number
+  reorderLevel: number; lastMovementUtc: string
+}
+export interface Movement {
+  id: number; createdUtc: string; type: MovementType; productId: number; sku: string; productName: string; warehouseId: number
+  warehouseCode: string; locationCode: string; batchNo: string; onHandDelta: number; reservedDelta: number; damagedDelta: number
+  onHandAfter: number; unitCost: number | null; sourceType: string; sourceId: string; reference: string | null; note: string | null; userName: string | null
+}
+export interface DocLine {
+  id: number; productId: number; sku: string; productName: string; unit: UnitOfMeasure; locationId: number; locationCode: string
+  batchNo: string; quantity: number; quantity2: number | null; toLocationId: number | null; toLocationCode: string | null
+}
+export type AdjustmentReason = 'Damaged' | 'Lost' | 'Found' | 'Expired' | 'Correction'
+export type AdjustmentStatus = 'PendingApproval' | 'Approved' | 'Rejected'
+export interface Adjustment {
+  id: string; number: string; warehouseId: number; warehouseCode: string; reason: AdjustmentReason; note: string | null; status: AdjustmentStatus
+  requestedBy: string; requestedById: string; requestedUtc: string; decidedBy: string | null; decidedUtc: string | null; decisionNote: string | null; lines: DocLine[]
+}
+export type TransferStatus = 'Requested' | 'InTransit' | 'Received' | 'Cancelled'
+export interface Transfer {
+  id: string; number: string; fromWarehouseId: number; fromWarehouseCode: string; toWarehouseId: number; toWarehouseCode: string
+  status: TransferStatus; note: string | null; createdBy: string; createdUtc: string; dispatchedUtc: string | null; receivedUtc: string | null; lines: DocLine[]
+}
+export type CountStatus = 'Open' | 'Posted' | 'Cancelled'
+export interface StockCount {
+  id: string; number: string; warehouseId: number; warehouseCode: string; zone: string | null; status: CountStatus; createdBy: string
+  createdUtc: string; postedUtc: string | null; lineCount: number; countedLines: number; varianceLines: number; lines: DocLine[] | null
+}

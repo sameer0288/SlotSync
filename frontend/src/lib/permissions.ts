@@ -11,6 +11,12 @@ export const P = {
   WarehouseView: 'warehouse.view',
   WarehouseManage: 'warehouse.manage',
   WarehouseAll: 'warehouse.all',
+  InventoryView: 'inventory.view',
+  InventoryMove: 'inventory.move',
+  InventoryAdjust: 'inventory.adjust',
+  InventoryApprove: 'inventory.approve',
+  InventoryTransfer: 'inventory.transfer',
+  InventoryReconcile: 'inventory.reconcile',
 } as const
 
 // Pages for hosting / workspace analytics: own buildings (host) or all of them (admin).

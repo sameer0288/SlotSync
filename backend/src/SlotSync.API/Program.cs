@@ -106,6 +106,7 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
         await RbacSeeder.SyncAsync(db); // give freshly seeded users their roles
         await DataSeeder.EnsureRoleUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher>(), TimeProvider.System.GetUtcNow().UtcDateTime);
         await WarehouseSeeder.SeedAsync(db, TimeProvider.System.GetUtcNow().UtcDateTime);
+        await InventorySeeder.SeedAsync(db, TimeProvider.System.GetUtcNow().UtcDateTime, app.Logger);
     }
 }
 

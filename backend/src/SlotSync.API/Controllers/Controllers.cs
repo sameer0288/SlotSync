@@ -233,6 +233,9 @@ public class WarehousesController(WarehouseService warehouses) : ControllerBase
     [HttpGet("{id:int}"), RequirePermission(Permissions.WarehouseView)]
     public Task<WarehouseDto> Get(int id, CancellationToken ct) => warehouses.GetAsync(id, ct);
 
+    [HttpGet("destinations"), RequirePermission(Permissions.InventoryTransfer)]
+    public Task<List<WarehouseRef>> Destinations(CancellationToken ct) => warehouses.DestinationsAsync(ct);
+
     [HttpPost, RequirePermission(Permissions.WarehouseManage)]
     public async Task<ActionResult<WarehouseDto>> Create(SaveWarehouseRequest request, CancellationToken ct)
     {
@@ -297,6 +300,92 @@ public class ProductsController(ProductService products) : ControllerBase
         await products.DeactivateAsync(id, ct);
         return NoContent();
     }
+}
+
+[ApiController, Route("api/inventory")]
+public class InventoryController(InventoryService inventory, StockDocumentService docs) : ControllerBase
+{
+    // ---- stock + history ----
+    [HttpGet, RequirePermission(Permissions.InventoryView)]
+    public Task<PagedResult<BalanceDto>> Stock([FromQuery] StockQuery query, CancellationToken ct) => inventory.StockAsync(query, ct);
+
+    [HttpGet("products/{productId:int}"), RequirePermission(Permissions.InventoryView)]
+    public Task<ProductStockDto> ProductStock(int productId, CancellationToken ct) => inventory.ProductStockAsync(productId, ct);
+
+    [HttpGet("movements"), RequirePermission(Permissions.InventoryView)]
+    public Task<PagedResult<MovementDto>> Movements([FromQuery] MovementQuery query, CancellationToken ct) => inventory.MovementsAsync(query, ct);
+
+    // ---- direct operations; Idempotency-Key makes a retried request return the first result instead of moving stock twice ----
+    [HttpPost("stock-in"), RequirePermission(Permissions.InventoryMove), EnableRateLimiting("writes")]
+    public Task<MovementDto> StockIn(StockInRequest request, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct) =>
+        inventory.StockInAsync(request, Key(key), ct);
+
+    [HttpPost("stock-out"), RequirePermission(Permissions.InventoryMove), EnableRateLimiting("writes")]
+    public Task<MovementDto> StockOut(StockOutRequest request, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct) =>
+        inventory.StockOutAsync(request, Key(key), ct);
+
+    [HttpPost("move"), RequirePermission(Permissions.InventoryMove), EnableRateLimiting("writes")]
+    public Task<MovementDto> Move(MoveStockRequest request, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct) =>
+        inventory.MoveAsync(request, Key(key), ct);
+
+    private static string? Key(string? k) => string.IsNullOrWhiteSpace(k) || k.Length > 100 ? null : k;
+
+    // ---- adjustments: request (inventory.adjust) -> approve/reject by someone else (inventory.approve) ----
+    [HttpGet("adjustments"), RequirePermission(Permissions.InventoryView)]
+    public Task<PagedResult<AdjustmentDto>> Adjustments([FromQuery] DocQuery query, CancellationToken ct) => docs.AdjustmentsAsync(query, ct);
+
+    [HttpGet("adjustments/{id:guid}"), RequirePermission(Permissions.InventoryView)]
+    public Task<AdjustmentDto> Adjustment(Guid id, CancellationToken ct) => docs.GetAdjustmentAsync(id, ct);
+
+    [HttpPost("adjustments"), RequirePermission(Permissions.InventoryAdjust)]
+    public async Task<ActionResult<AdjustmentDto>> CreateAdjustment(CreateAdjustmentRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await docs.CreateAdjustmentAsync(request, ct));
+
+    [HttpPost("adjustments/{id:guid}/approve"), RequirePermission(Permissions.InventoryApprove)]
+    public Task<AdjustmentDto> Approve(Guid id, DecisionRequest request, CancellationToken ct) => docs.ApproveAdjustmentAsync(id, request, ct);
+
+    [HttpPost("adjustments/{id:guid}/reject"), RequirePermission(Permissions.InventoryApprove)]
+    public Task<AdjustmentDto> Reject(Guid id, DecisionRequest request, CancellationToken ct) => docs.RejectAdjustmentAsync(id, request, ct);
+
+    // ---- transfers between warehouses ----
+    [HttpGet("transfers"), RequirePermission(Permissions.InventoryView)]
+    public Task<PagedResult<TransferDto>> Transfers([FromQuery] DocQuery query, CancellationToken ct) => docs.TransfersAsync(query, ct);
+
+    [HttpGet("transfers/{id:guid}"), RequirePermission(Permissions.InventoryView)]
+    public Task<TransferDto> Transfer(Guid id, CancellationToken ct) => docs.GetTransferAsync(id, ct);
+
+    [HttpPost("transfers"), RequirePermission(Permissions.InventoryTransfer)]
+    public async Task<ActionResult<TransferDto>> CreateTransfer(CreateTransferRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await docs.CreateTransferAsync(request, ct));
+
+    [HttpPost("transfers/{id:guid}/dispatch"), RequirePermission(Permissions.InventoryTransfer)]
+    public Task<TransferDto> Dispatch(Guid id, CancellationToken ct) => docs.DispatchTransferAsync(id, ct);
+
+    [HttpPost("transfers/{id:guid}/receive"), RequirePermission(Permissions.InventoryTransfer, Permissions.InventoryMove)]
+    public Task<TransferDto> Receive(Guid id, ReceiveTransferRequest request, CancellationToken ct) => docs.ReceiveTransferAsync(id, request, ct);
+
+    [HttpPost("transfers/{id:guid}/cancel"), RequirePermission(Permissions.InventoryTransfer)]
+    public Task<TransferDto> CancelTransfer(Guid id, CancellationToken ct) => docs.CancelTransferAsync(id, ct);
+
+    // ---- physical counts / reconciliation ----
+    [HttpGet("counts"), RequirePermission(Permissions.InventoryView)]
+    public Task<PagedResult<CountDto>> Counts([FromQuery] DocQuery query, CancellationToken ct) => docs.CountsAsync(query, ct);
+
+    [HttpGet("counts/{id:guid}"), RequirePermission(Permissions.InventoryView)]
+    public Task<CountDto> Count(Guid id, CancellationToken ct) => docs.GetCountAsync(id, ct);
+
+    [HttpPost("counts"), RequirePermission(Permissions.InventoryReconcile)]
+    public async Task<ActionResult<CountDto>> CreateCount(CreateCountRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await docs.CreateCountAsync(request, ct));
+
+    [HttpPut("counts/{id:guid}"), RequirePermission(Permissions.InventoryReconcile)]
+    public Task<CountDto> UpdateCount(Guid id, UpdateCountRequest request, CancellationToken ct) => docs.UpdateCountAsync(id, request, ct);
+
+    [HttpPost("counts/{id:guid}/post"), RequirePermission(Permissions.InventoryReconcile)]
+    public Task<CountDto> PostCount(Guid id, CancellationToken ct) => docs.PostCountAsync(id, ct);
+
+    [HttpPost("counts/{id:guid}/cancel"), RequirePermission(Permissions.InventoryReconcile)]
+    public Task<CountDto> CancelCount(Guid id, CancellationToken ct) => docs.CancelCountAsync(id, ct);
 }
 
 public record CalendarWebhook(string ExternalEventId, string EventType);

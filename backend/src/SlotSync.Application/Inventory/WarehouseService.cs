@@ -17,6 +17,8 @@ public record SaveWarehouseRequest(
     [Range(1, int.MaxValue)] int CityId,
     bool IsActive = true);
 
+public record WarehouseRef(int Id, string Code, string Name);
+
 public record WarehouseLocationDto(int Id, int WarehouseId, string Code, string Zone, LocationType Type, int CapacityUnits, bool IsActive);
 
 public record SaveWarehouseLocationRequest(
@@ -43,6 +45,10 @@ public class WarehouseService(IAppDbContext db, ICurrentUser currentUser, TimePr
         if (!includeInactive) q = q.Where(w => w.IsActive);
         return q.OrderBy(w => w.Code).Select(Projection).ToListAsync(ct);
     }
+
+    // Transfer destinations: any active warehouse, code + name only (a scoped user can send stock to a DC they don't manage).
+    public Task<List<WarehouseRef>> DestinationsAsync(CancellationToken ct) =>
+        db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderBy(w => w.Code).Select(w => new WarehouseRef(w.Id, w.Code, w.Name)).ToListAsync(ct);
 
     public async Task<WarehouseDto> GetAsync(int id, CancellationToken ct)
     {

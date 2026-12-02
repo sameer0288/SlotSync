@@ -32,6 +32,9 @@ public static class DependencyInjection
         services.AddScoped<RoleService>();
         services.AddScoped<WarehouseService>();
         services.AddScoped<ProductService>();
+        services.AddScoped<StockLedger>();
+        services.AddScoped<InventoryService>();
+        services.AddScoped<StockDocumentService>();
         services.AddMemoryCache();
         services.AddSingleton(TimeProvider.System); // tests swap this for a fake clock
         return services;

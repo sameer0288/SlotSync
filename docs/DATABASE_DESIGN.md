@@ -1,6 +1,6 @@
 # Database design — Warehouse & Logistics
 
-> **Implemented so far (M1–M3):** DocumentSequences; Roles, Permissions, RolePermissions, UserRoles; Warehouses, WarehouseLocations, UserWarehouses, ProductCategories, Products. Everything else below is planned.
+> **Implemented so far (M1–M4):** DocumentSequences; Roles, Permissions, RolePermissions, UserRoles; Warehouses, WarehouseLocations, UserWarehouses, ProductCategories, Products; InventoryBalances, InventoryTransactions, StockAdjustments(+Lines), StockTransfers(+Lines), StockCounts(+Lines). Everything else below is planned.
 >
 > **Deviations from the original proposal (and why):**
 > - Products use a `Guid Version` concurrency token (rotated on every save) instead of SQL `rowversion`: identical behaviour on SQL Server, and it also works on SQLite, which the fast tests use. Same pattern as `Resource.BookingVersion`.
@@ -9,6 +9,11 @@
 > - `ProductCategories.ParentId` dropped for now (flat list is enough; add when a real hierarchy is needed).
 > - `Products.Unit` stored as text (`'Kilogram'`) so the table is readable in SQL tools.
 > - Decimal CHECK constraints are applied on SQL Server only; SQLite stores decimals as text and can't compare them.
+> - **InventoryBalances:** no `rowversion` needed — every write is a single conditional `UPDATE ... WHERE OnHand + @d >= 0 AND (OnHand + @d) - (Reserved + @r) >= 0` (D6), so there is no read-then-write to protect. `BatchNo` is `''` (not NULL) when untracked, so the unique index (Product, Location, Batch) behaves the same on every database. `OnHand` = sellable; `Damaged` is a separate bucket that can never be picked or reserved.
+> - **InventoryTransactions** store deltas **and** after-values for OnHand/Reserved/Damaged, plus `IdempotencyKey` (filtered unique) so a retried stock-in/out/move posts once.
+> - **Transfer lines** carry the batch's expiry so it survives the move; receipt records `QuantityReceived` (shortage = sent − received).
+> - **Stock counts** snapshot `SystemQuantity` at opening; posting books (counted − snapshot) onto the current balance, so stock moved during counting is not overwritten.
+> - Status/enum columns in the inventory tables are stored as text (`'PendingApproval'`) for readable SQL.
 
 Same SQL Server database, same `AppDbContext`, new EF migrations. Existing tables are untouched except `Users` (roles move to `UserRoles`, D14). Conventions: `int` identity keys for reference data, `Guid` for documents; UTC `datetime2`; money `decimal(18,2)`; quantity `decimal(18,3)`; `rowversion` where rows are edited concurrently.
 

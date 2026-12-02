@@ -29,6 +29,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<UserWarehouse> UserWarehouses => Set<UserWarehouse>();
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<InventoryBalance> InventoryBalances => Set<InventoryBalance>();
+    public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
+    public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<StockCount> StockCounts => Set<StockCount>();
 
     public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)
     {
@@ -54,6 +59,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             var product = b.Entity<Product>().Metadata;
             foreach (var name in new[] { "CK_Products_Prices", "CK_Products_Tax" }) product.RemoveCheckConstraint(name);
+            b.Entity<InventoryBalance>().Metadata.RemoveCheckConstraint("CK_InventoryBalances_NonNegative");
         }
     }
 

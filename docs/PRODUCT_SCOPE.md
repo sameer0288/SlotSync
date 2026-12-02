@@ -26,13 +26,13 @@ flowchart LR
 | Capability | Module | Status | Where |
 |---|---|---|---|
 | Hourly space booking, slot finder, payments, analytics | Workspace | ✅ | existing |
-| Products, categories, SKU/barcode | WMS | 🟡 M3 | IMPLEMENTATION_PLAN |
-| Warehouses, zones, bins, capacity | WMS | 🟡 M3 | |
-| Stock balances + immutable ledger, in/out, reserve/release | WMS | 🟡 M4 | |
-| Adjustments (approval), transfers, cycle counts/reconciliation | WMS | 🟡 M4 | |
+| Products, categories, SKU/barcode | WMS | ✅ M3 | IMPLEMENTATION_PLAN |
+| Warehouses, zones, bins, capacity | WMS | ✅ M3 | |
+| Stock balances + immutable ledger, in/out, reserve | WMS | ✅ M4 (release arrives with sales orders, M6) | |
+| Adjustments (approval), transfers, cycle counts/reconciliation | WMS | ✅ M4 | |
 | Goods receipt (partial, damaged, missing), putaway to bin | WMS | 🟡 M5 | |
 | Picking + packing tasks per sales order | WMS | 🟡 M6 | |
-| Batch / expiry tracking (FEFO pick) | WMS | 🟡 M4 (data), ⬜ FEFO auto-pick | |
+| Batch / expiry tracking (FEFO pick) | WMS | ✅ batches, expiry, FEFO reservation (M4); ⬜ pick lists (M6) | |
 | Suppliers, purchase orders, inbound shipments | Logistics | 🟡 M5 | |
 | Customers, sales orders, dispatch, shipment lifecycle + history | Logistics | 🟡 M6 | |
 | Delivery tracking page (status timeline) | Logistics | 🟡 M6 | |

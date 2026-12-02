@@ -1,6 +1,6 @@
 # Technical decisions for the Warehouse & Logistics upgrade
 
-Status: **Approved** 2026-12-02. D3, D7, D8, D9, D12, D14 implemented (M1–M2); the rest apply to later milestones. Each decision lists the alternative rejected and why.
+Status: **Approved** 2026-12-02. D3, D5, D6, D7, D8, D9, D10 (stock in/out/move), D11, D12, D14 implemented (M1–M4); the rest apply to later milestones. D6 note: the conditional UPDATE alone proved sufficient, so balances carry no rowversion; documents use a conditional status "claim" instead (see StockDocumentService). Each decision lists the alternative rejected and why.
 
 | # | Decision | Alternative rejected | Reason |
 |---|---|---|---|

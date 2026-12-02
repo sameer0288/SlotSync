@@ -7,6 +7,11 @@ export function rupees(amount: number) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)
 }
 
+// Quantities are decimal(18,3): show 12, 12.5 or 0.125 without trailing zeros.
+export function qty(n: number) {
+  return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }).format(n)
+}
+
 export function compactMoney(minor: number, currency = 'INR') {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(minor / 100)
 }

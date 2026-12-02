@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BarChart3, Building2, CalendarDays, CalendarRange, ClipboardList, Compass, DoorOpen, LayoutGrid,
+  ArrowRightLeft, BarChart3, Boxes, Building2, ClipboardCheck, History, SlidersHorizontal, CalendarDays, CalendarRange, ClipboardList, Compass, DoorOpen, LayoutGrid,
   ListChecks, LogOut, Menu, Package, ScrollText, Search, SearchCheck, ShieldCheck, Tags, Users, Warehouse, X, type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
@@ -22,6 +22,11 @@ const sections: { title: string; items: NavItem[] }[] = [
     title: 'Inventory',
     items: [
       { to: '/inventory/products', label: 'Products', icon: Package, perms: [P.ProductsView] },
+      { to: '/inventory/stock', label: 'Stock', icon: Boxes, perms: [P.InventoryView] },
+      { to: '/inventory/adjustments', label: 'Stock adjustments', icon: SlidersHorizontal, perms: [P.InventoryView] },
+      { to: '/inventory/movements', label: 'Stock movements', icon: History, perms: [P.InventoryView] },
+      { to: '/inventory/transfers', label: 'Warehouse transfers', icon: ArrowRightLeft, perms: [P.InventoryView] },
+      { to: '/inventory/counts', label: 'Stock counts', icon: ClipboardCheck, perms: [P.InventoryView] },
       { to: '/inventory/categories', label: 'Categories', icon: Tags, perms: [P.ProductsView] },
     ],
   },

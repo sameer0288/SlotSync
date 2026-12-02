@@ -24,6 +24,11 @@ import Products from './pages/inventory/Products'
 import Categories from './pages/inventory/Categories'
 import Warehouses from './pages/inventory/Warehouses'
 import WarehouseDetail from './pages/inventory/WarehouseDetail'
+import Stock from './pages/inventory/Stock'
+import Movements from './pages/inventory/Movements'
+import Adjustments from './pages/inventory/Adjustments'
+import Transfers from './pages/inventory/Transfers'
+import { CountSheet, Counts } from './pages/inventory/Counts'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Placeholder from './pages/Placeholder'
@@ -60,6 +65,12 @@ export default function App() {
         <Route path="host/bookings" element={<RequireAuth perms={HOSTING}><HostBookings /></RequireAuth>} />
         <Route path="analytics" element={<RequireAuth perms={HOSTING}><Analytics /></RequireAuth>} />
         <Route path="inventory/products" element={<RequireAuth perms={[P.ProductsView]}><Products /></RequireAuth>} />
+        <Route path="inventory/stock" element={<RequireAuth perms={[P.InventoryView]}><Stock /></RequireAuth>} />
+        <Route path="inventory/movements" element={<RequireAuth perms={[P.InventoryView]}><Movements /></RequireAuth>} />
+        <Route path="inventory/adjustments" element={<RequireAuth perms={[P.InventoryView]}><Adjustments /></RequireAuth>} />
+        <Route path="inventory/transfers" element={<RequireAuth perms={[P.InventoryView]}><Transfers /></RequireAuth>} />
+        <Route path="inventory/counts" element={<RequireAuth perms={[P.InventoryView]}><Counts /></RequireAuth>} />
+        <Route path="inventory/counts/:id" element={<RequireAuth perms={[P.InventoryView]}><CountSheet /></RequireAuth>} />
         <Route path="inventory/categories" element={<RequireAuth perms={[P.ProductsView]}><Categories /></RequireAuth>} />
         <Route path="warehouses" element={<RequireAuth perms={[P.WarehouseView]}><Warehouses /></RequireAuth>} />
         <Route path="warehouses/:id" element={<RequireAuth perms={[P.WarehouseView]}><WarehouseDetail /></RequireAuth>} />
