@@ -17,7 +17,7 @@ public record RegisterRequest(
 
 public record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
 
-public record UserDto(Guid Id, string FullName, string Email, bool IsActive, DateTime CreatedAtUtc, List<string> Roles);
+public record UserDto(Guid Id, string FullName, string Email, bool IsActive, DateTime CreatedAtUtc, List<string> Roles, List<int> WarehouseIds);
 
 // The signed-in user plus their effective permissions: the frontend builds its menu from this.
 public record MeDto(Guid Id, string FullName, string Email, bool IsActive, DateTime CreatedAtUtc, List<string> Roles, List<string> Permissions);
@@ -96,5 +96,6 @@ public class AuthService(IAppDbContext db, IPasswordHasher hasher, ITokenService
 
     // Expression = translated to SQL inside Select() (roles come back via a JOIN, no N+1).
     internal static readonly Expression<Func<User, UserDto>> ToDto =
-        u => new UserDto(u.Id, u.FullName, u.Email, u.IsActive, u.CreatedAtUtc, u.Roles.Select(r => r.Role.Name).OrderBy(n => n).ToList());
+        u => new UserDto(u.Id, u.FullName, u.Email, u.IsActive, u.CreatedAtUtc, u.Roles.Select(r => r.Role.Name).OrderBy(n => n).ToList(),
+            u.Warehouses.Select(w => w.WarehouseId).OrderBy(w => w).ToList());
 }

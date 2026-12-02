@@ -5,7 +5,7 @@ export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursda
 
 export interface Paged<T> { items: T[]; page: number; pageSize: number; totalCount: number; totalPages: number }
 
-export interface User { id: string; fullName: string; email: string; isActive: boolean; createdAtUtc: string; roles: string[] }
+export interface User { id: string; fullName: string; email: string; isActive: boolean; createdAtUtc: string; roles: string[]; warehouseIds: number[] }
 // The signed-in user: roles plus the effective permission codes the menu and guards use.
 export interface Me extends User { permissions: string[] }
 export interface AuthResponse { accessToken: string; expiresAtUtc: string; user: Me }
@@ -74,3 +74,20 @@ export interface CityStats { cityName: string; bookings: number; revenueMinor: n
 export interface AuditLog {
   id: number; userId: string | null; userName: string | null; action: string; entityType: string; entityId: string; details: string | null; createdAtUtc: string
 }
+
+// ---------------- Warehouse module ----------------
+export type UnitOfMeasure = 'Piece' | 'Kilogram' | 'Gram' | 'Litre' | 'Millilitre' | 'Box' | 'Pack' | 'Dozen' | 'Metre'
+export type LocationType = 'Storage' | 'Receiving' | 'Dispatch' | 'Quarantine'
+
+export interface ProductCategory { id: number; name: string; description: string | null; productCount: number }
+export interface Product {
+  id: number; sku: string; barcode: string | null; name: string; description: string | null; categoryId: number; categoryName: string
+  unit: UnitOfMeasure; purchasePrice: number; sellingPrice: number; taxRatePercent: number; reorderLevel: number
+  tracksExpiry: boolean; imageUrl: string | null; isActive: boolean; updatedAtUtc: string; version: string
+}
+export type SaveProduct = Omit<Product, 'id' | 'categoryName' | 'updatedAtUtc' | 'version'> & { version?: string }
+export interface Warehouse {
+  id: number; code: string; name: string; address: string; cityId: number; cityName: string; isActive: boolean
+  locationCount: number; capacityUnits: number; createdAtUtc: string
+}
+export interface WarehouseLocation { id: number; warehouseId: number; code: string; zone: string; type: LocationType; capacityUnits: number; isActive: boolean }

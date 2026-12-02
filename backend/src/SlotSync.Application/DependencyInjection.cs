@@ -6,6 +6,7 @@ using SlotSync.Application.Auth;
 using SlotSync.Application.Availability;
 using SlotSync.Application.Bookings;
 using SlotSync.Application.Catalog;
+using SlotSync.Application.Inventory;
 using SlotSync.Application.Common;
 using SlotSync.Application.Payments;
 using SlotSync.Application.Resources;
@@ -29,6 +30,8 @@ public static class DependencyInjection
         services.AddScoped<AnalyticsService>();
         services.AddScoped<AccessService>();
         services.AddScoped<RoleService>();
+        services.AddScoped<WarehouseService>();
+        services.AddScoped<ProductService>();
         services.AddMemoryCache();
         services.AddSingleton(TimeProvider.System); // tests swap this for a fake clock
         return services;

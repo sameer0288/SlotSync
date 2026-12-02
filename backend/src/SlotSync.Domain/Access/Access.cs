@@ -57,6 +57,7 @@ public static class Permissions
     public const string InventoryReconcile = "inventory.reconcile";
     public const string WarehouseView = "warehouse.view";
     public const string WarehouseManage = "warehouse.manage";
+    public const string WarehouseAll = "warehouse.all"; // not limited to assigned warehouses
 
     // Inbound / outbound / returns
     public const string SuppliersManage = "suppliers.manage";
@@ -113,6 +114,7 @@ public static class Permissions
         (InventoryReconcile, "Inventory", "Run stock counts and reconciliation"),
         (WarehouseView, "Warehouses", "View warehouses and locations"),
         (WarehouseManage, "Warehouses", "Create and configure warehouses and locations"),
+        (WarehouseAll, "Warehouses", "Access every warehouse, not only assigned ones"),
         (SuppliersManage, "Inbound", "Manage suppliers"),
         (PurchaseView, "Inbound", "View purchase orders"),
         (PurchaseCreate, "Inbound", "Create purchase orders"),
@@ -182,24 +184,24 @@ public static class SystemRoles
             Permissions.InventoryTransfer, Permissions.InventoryReconcile, Permissions.WarehouseView, Permissions.ReturnsInspect]),
         (PurchaseManager, "Suppliers, purchase orders and receiving", [
             Permissions.WorkspaceBook, Permissions.DashboardView, Permissions.ReportsView, Permissions.ProductsView,
-            Permissions.InventoryView, Permissions.WarehouseView, Permissions.SuppliersManage, Permissions.PurchaseView,
+            Permissions.InventoryView, Permissions.WarehouseView, Permissions.WarehouseAll, Permissions.SuppliersManage, Permissions.PurchaseView,
             Permissions.PurchaseCreate, Permissions.PurchaseApprove, Permissions.GoodsReceiptCreate,
             Permissions.ReturnsView, Permissions.ReturnsManage, Permissions.InvoiceView]),
         (SalesManager, "Customers, sales orders, fulfilment and customer returns", [
             Permissions.WorkspaceBook, Permissions.DashboardView, Permissions.ReportsView, Permissions.ProductsView,
-            Permissions.InventoryView, Permissions.WarehouseView, Permissions.CustomersManage, Permissions.SalesView,
+            Permissions.InventoryView, Permissions.WarehouseView, Permissions.WarehouseAll, Permissions.CustomersManage, Permissions.SalesView,
             Permissions.SalesCreate, Permissions.SalesApprove, Permissions.ShipmentView,
             Permissions.ReturnsView, Permissions.ReturnsManage, Permissions.InvoiceView]),
         (FinanceManager, "Invoices, payments and outstanding balances", [
             Permissions.WorkspaceBook, Permissions.DashboardView, Permissions.ReportsView, Permissions.ProductsView,
-            Permissions.PurchaseView, Permissions.SalesView, Permissions.InvoiceView, Permissions.InvoiceManage,
+            Permissions.WarehouseAll, Permissions.PurchaseView, Permissions.SalesView, Permissions.InvoiceView, Permissions.InvoiceManage,
             Permissions.PaymentRecord, Permissions.TransportReports]),
         (Staff, "Warehouse operator: assigned stock movements and shipment updates", [
             Permissions.WorkspaceBook, Permissions.DashboardView, Permissions.ProductsView, Permissions.InventoryView,
             Permissions.InventoryMove, Permissions.WarehouseView, Permissions.GoodsReceiptCreate,
             Permissions.ShipmentView, Permissions.ShipmentUpdateStatus]),
         (TransportManager, "Fleet, trips and transport cost", [
-            Permissions.WorkspaceBook, Permissions.DashboardView, Permissions.ReportsView, Permissions.WarehouseView,
+            Permissions.WorkspaceBook, Permissions.DashboardView, Permissions.ReportsView, Permissions.WarehouseView, Permissions.WarehouseAll,
             Permissions.ShipmentView, Permissions.FleetView, Permissions.FleetManage, Permissions.TripView,
             Permissions.TripPlan, Permissions.TripDispatch, Permissions.TransportReports]),
         (Driver, "Own trips only: stop updates and proof of delivery", [

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using SlotSync.Application.Common;
 using SlotSync.Domain.Access;
 using SlotSync.Domain.Entities;
+using SlotSync.Domain.Inventory;
 
 namespace SlotSync.Infrastructure.Persistence;
 
@@ -23,6 +24,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<Permission> AppPermissions => Set<Permission>();
     public DbSet<UserRoleAssignment> UserRoles => Set<UserRoleAssignment>();
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+    public DbSet<WarehouseLocation> WarehouseLocations => Set<WarehouseLocation>();
+    public DbSet<UserWarehouse> UserWarehouses => Set<UserWarehouse>();
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<Product> Products => Set<Product>();
 
     public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)
     {
@@ -38,8 +44,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         }, ct);
     }
 
-    protected override void OnModelCreating(ModelBuilder b) =>
+    protected override void OnModelCreating(ModelBuilder b)
+    {
         b.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        // SQLite (fast tests only) stores decimal as TEXT, so "[TaxRatePercent] <= 100" would compare text to a number
+        // and always fail. Those CHECKs are defence-in-depth on SQL Server; the app validates the same rules everywhere.
+        if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+        {
+            var product = b.Entity<Product>().Metadata;
+            foreach (var name in new[] { "CK_Products_Prices", "CK_Products_Tax" }) product.RemoveCheckConstraint(name);
+        }
+    }
 
     // Every DateTime column is UTC. The converter stamps Kind=Utc on values read back,
     // so JSON serializes them with a trailing "Z" and the browser converts correctly.

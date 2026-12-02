@@ -23,6 +23,8 @@ internal class TestUser(Guid id, params string[] permissions) : ICurrentUser
     public Guid? UserId { get; set; } = id;
     public HashSet<string> Permissions { get; } = [.. permissions];
     public bool Has(string permission) => Permissions.Contains(permission);
+    public List<int> Warehouses { get; } = [];
+    public IReadOnlyCollection<int> AssignedWarehouseIds => Warehouses;
 }
 
 /// <summary>

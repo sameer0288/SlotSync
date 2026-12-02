@@ -6,6 +6,11 @@ export const P = {
   UsersManage: 'users.manage',
   RolesManage: 'roles.manage',
   AuditView: 'audit.view',
+  ProductsView: 'products.view',
+  ProductsManage: 'products.manage',
+  WarehouseView: 'warehouse.view',
+  WarehouseManage: 'warehouse.manage',
+  WarehouseAll: 'warehouse.all',
 } as const
 
 // Pages for hosting / workspace analytics: own buildings (host) or all of them (admin).

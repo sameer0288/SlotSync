@@ -4,7 +4,7 @@ using SlotSync.Application.Common;
 
 namespace SlotSync.Application.Access;
 
-public record UserAccess(Guid UserId, IReadOnlyList<string> Roles, IReadOnlySet<string> Permissions);
+public record UserAccess(Guid UserId, IReadOnlyList<string> Roles, IReadOnlySet<string> Permissions, IReadOnlyList<int> WarehouseIds);
 
 /// <summary>
 /// Loads a user's roles and effective permissions (union over all their roles), cached for 60 s.
@@ -23,7 +23,8 @@ public class AccessService(IAppDbContext db, IMemoryCache cache)
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60);
             if (!await db.Users.AnyAsync(u => u.Id == userId && u.IsActive, ct)) return null;
-            return new UserAccess(userId, await RoleNamesAsync(db, userId, ct), (await PermissionCodesAsync(db, userId, ct)).ToHashSet());
+            return new UserAccess(userId, await RoleNamesAsync(db, userId, ct), (await PermissionCodesAsync(db, userId, ct)).ToHashSet(),
+                await db.UserWarehouses.Where(uw => uw.UserId == userId).Select(uw => uw.WarehouseId).ToListAsync(ct));
         });
 
     // Flat joins (UserRoles -> Roles -> RolePermissions -> Permissions) rather than nested projections:

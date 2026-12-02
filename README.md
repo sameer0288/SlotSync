@@ -14,6 +14,7 @@ ASP.NET Core (.NET 10) · EF Core · SQL Server · JWT · React 19 + TypeScript 
 - **Calendar:** day and week views with booked, held and buffer blocks
 - **Hosts:** buildings, spaces CRUD, pricing, booking rules, opening hours, reservations
 - **Analytics:** revenue, utilization, cancellation rate, bookings per day, peak hours, top spaces, by city
+- **Warehouse master data:** warehouses with zoned bins (storage / receiving / dispatch / quarantine) and a bin-grid generator; 15 categories and 200+ products with SKU, EAN-13 barcode (check digit validated), GST slab, reorder level, expiry tracking; optimistic concurrency on product edits; per-user warehouse scope
 - **Access control:** 12 built-in roles + custom roles, 45 permissions, enforced per endpoint on the backend; menu built from the user's permissions; users can't grant what they don't hold; disabling a user locks them out immediately
 - **Admin:** users (multi-role), roles & permissions, enable/disable, audit log
 - **Calendar sync (simulated):** outbox pattern + background worker with retries, backoff and timeouts, plus a webhook endpoint
@@ -50,6 +51,8 @@ On Windows with Podman, `localhost` may try IPv4 first and time out. That's why 
 | Super Admin | admin@slotsync.dev | `Password123!` |
 | Org Admin, Warehouse / Inventory / Purchase / Sales / Finance / Transport Manager, Staff, Driver | orgadmin@, warehouse@, inventory@, purchase@, sales@, finance@, transport@, staff@, driver@ (all `@slotsync.dev`) | `Password123!` |
 
+Warehouse scope in the seed: `warehouse@` and `staff@` → BLR-01 only; `inventory@` → BLR-01 + BOM-01.
+
 ### Run everything in containers
 ```powershell
 copy .env.example .env
@@ -66,7 +69,11 @@ Then open http://localhost:8080 (web) and http://localhost:5000/swagger (API, bo
 cd backend; dotnet test
 ```
 - 46 unit tests: overlap and buffer rules, pricing, refunds, validation, slot math, state machine, document numbering, transaction rollback, RBAC sync and legacy-role mapping, and services (EF Core on SQLite + Moq gateway)
-- 24 integration tests: the real API in memory via `WebApplicationFactory` (auth, authorization, CRUD, booking, 409 conflicts, the concurrency race, availability, webhook, Swagger hidden outside Development, and RBAC: 403s, disabled user → 401, privilege-escalation guard, custom roles)
+- 34 integration tests: the real API in memory via `WebApplicationFactory` (auth, authorization, CRUD, booking, 409 conflicts, the concurrency race, availability, webhook, Swagger hidden outside Development, and RBAC: 403s, disabled user → 401, privilege-escalation guard, custom roles, product CRUD + concurrency, warehouse scope, bin generator)
+- 5 **real SQL Server** tests (`SlotSync.DatabaseTests`): migrations apply and match the model, parallel document numbering, DB constraints, product edit conflicts, and 10 simultaneous bookings for one slot → exactly 1 succeeds. In CI they start a throw-away SQL Server with Testcontainers (Docker). Locally, point them at your dev container instead (a temporary `SlotSync_Test_<guid>` database is created and dropped):
+```powershell
+$env:SLOTSYNC_TEST_SQLSERVER="Server=[::1],14333;User Id=sa;Password=SlotSync_Dev_2026!;TrustServerCertificate=True"; dotnet test
+```
 
 ## Docs
 - [Architecture, double-booking strategy, security](docs/ARCHITECTURE.md)

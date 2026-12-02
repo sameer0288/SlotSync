@@ -20,6 +20,10 @@ import HostBookings from './pages/host/HostBookings'
 import Users from './pages/admin/Users'
 import AuditLog from './pages/admin/AuditLog'
 import Roles from './pages/admin/Roles'
+import Products from './pages/inventory/Products'
+import Categories from './pages/inventory/Categories'
+import Warehouses from './pages/inventory/Warehouses'
+import WarehouseDetail from './pages/inventory/WarehouseDetail'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Placeholder from './pages/Placeholder'
@@ -55,6 +59,10 @@ export default function App() {
         <Route path="host/locations" element={<RequireAuth perms={HOSTING}><HostLocations /></RequireAuth>} />
         <Route path="host/bookings" element={<RequireAuth perms={HOSTING}><HostBookings /></RequireAuth>} />
         <Route path="analytics" element={<RequireAuth perms={HOSTING}><Analytics /></RequireAuth>} />
+        <Route path="inventory/products" element={<RequireAuth perms={[P.ProductsView]}><Products /></RequireAuth>} />
+        <Route path="inventory/categories" element={<RequireAuth perms={[P.ProductsView]}><Categories /></RequireAuth>} />
+        <Route path="warehouses" element={<RequireAuth perms={[P.WarehouseView]}><Warehouses /></RequireAuth>} />
+        <Route path="warehouses/:id" element={<RequireAuth perms={[P.WarehouseView]}><WarehouseDetail /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth perms={[P.UsersManage]}><Users /></RequireAuth>} />
         <Route path="admin/roles" element={<RequireAuth perms={[P.RolesManage, P.UsersManage]}><Roles /></RequireAuth>} />
         <Route path="admin/audit" element={<RequireAuth perms={[P.AuditView]}><AuditLog /></RequireAuth>} />

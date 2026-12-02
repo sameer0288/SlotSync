@@ -11,6 +11,7 @@ using SlotSync.Application.Auth;
 using SlotSync.Application.Availability;
 using SlotSync.Application.Bookings;
 using SlotSync.Application.Catalog;
+using SlotSync.Application.Inventory;
 using SlotSync.Application.Common;
 using SlotSync.Application.Payments;
 using SlotSync.Application.Resources;
@@ -181,6 +182,9 @@ public class UsersController(UserService users) : ControllerBase
     [HttpPut("{id:guid}/status")]
     public Task<UserDto> SetStatus(Guid id, SetUserStatusRequest request, CancellationToken ct) => users.SetStatusAsync(id, request, ct);
 
+    [HttpPut("{id:guid}/warehouses")]
+    public Task<UserDto> SetWarehouses(Guid id, SetUserWarehousesRequest request, CancellationToken ct) => users.SetWarehousesAsync(id, request, ct);
+
     [HttpPut("{id:guid}/roles")]
     public Task<UserDto> SetRoles(Guid id, SetUserRolesRequest request, CancellationToken ct) => users.SetRolesAsync(id, request, ct);
 }
@@ -214,6 +218,83 @@ public class RolesController(RoleService roles) : ControllerBase
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         await roles.DeleteAsync(id, ct);
+        return NoContent();
+    }
+}
+
+// ============================ Warehouse module ============================
+
+[ApiController, Route("api/warehouses")]
+public class WarehousesController(WarehouseService warehouses) : ControllerBase
+{
+    [HttpGet, RequirePermission(Permissions.WarehouseView)]
+    public Task<List<WarehouseDto>> List([FromQuery] bool includeInactive, CancellationToken ct) => warehouses.ListAsync(includeInactive, ct);
+
+    [HttpGet("{id:int}"), RequirePermission(Permissions.WarehouseView)]
+    public Task<WarehouseDto> Get(int id, CancellationToken ct) => warehouses.GetAsync(id, ct);
+
+    [HttpPost, RequirePermission(Permissions.WarehouseManage)]
+    public async Task<ActionResult<WarehouseDto>> Create(SaveWarehouseRequest request, CancellationToken ct)
+    {
+        var created = await warehouses.CreateAsync(request, ct);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+    }
+
+    // No DELETE: warehouses are deactivated (IsActive=false) because stock history references them.
+    [HttpPut("{id:int}"), RequirePermission(Permissions.WarehouseManage)]
+    public Task<WarehouseDto> Update(int id, SaveWarehouseRequest request, CancellationToken ct) => warehouses.UpdateAsync(id, request, ct);
+
+    [HttpGet("{id:int}/locations"), RequirePermission(Permissions.WarehouseView)]
+    public Task<List<WarehouseLocationDto>> Locations(int id, CancellationToken ct) => warehouses.LocationsAsync(id, ct);
+
+    [HttpPost("{id:int}/locations"), RequirePermission(Permissions.WarehouseManage)]
+    public async Task<ActionResult<WarehouseLocationDto>> AddLocation(int id, SaveWarehouseLocationRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await warehouses.AddLocationAsync(id, request, ct));
+
+    [HttpPut("{id:int}/locations/{locationId:int}"), RequirePermission(Permissions.WarehouseManage)]
+    public Task<WarehouseLocationDto> UpdateLocation(int id, int locationId, SaveWarehouseLocationRequest request, CancellationToken ct) =>
+        warehouses.UpdateLocationAsync(id, locationId, request, ct);
+
+    [HttpPost("{id:int}/locations/generate"), RequirePermission(Permissions.WarehouseManage)]
+    public Task<List<WarehouseLocationDto>> Generate(int id, GenerateLocationsRequest request, CancellationToken ct) =>
+        warehouses.GenerateLocationsAsync(id, request, ct);
+}
+
+[ApiController, Route("api")]
+public class ProductsController(ProductService products) : ControllerBase
+{
+    // "/api/categories" already means workspace space types, so product categories get their own path.
+    [HttpGet("product-categories"), RequirePermission(Permissions.ProductsView)]
+    public Task<List<ProductCategoryDto>> Categories(CancellationToken ct) => products.CategoriesAsync(ct);
+
+    [HttpPost("product-categories"), RequirePermission(Permissions.ProductsManage)]
+    public async Task<ActionResult<ProductCategoryDto>> CreateCategory(SaveProductCategoryRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await products.SaveCategoryAsync(null, request, ct));
+
+    [HttpPut("product-categories/{id:int}"), RequirePermission(Permissions.ProductsManage)]
+    public Task<ProductCategoryDto> UpdateCategory(int id, SaveProductCategoryRequest request, CancellationToken ct) =>
+        products.SaveCategoryAsync(id, request, ct);
+
+    [HttpGet("products"), RequirePermission(Permissions.ProductsView)]
+    public Task<PagedResult<ProductDto>> Search([FromQuery] ProductQuery query, CancellationToken ct) => products.SearchAsync(query, ct);
+
+    [HttpGet("products/{id:int}"), RequirePermission(Permissions.ProductsView)]
+    public Task<ProductDto> Get(int id, CancellationToken ct) => products.GetAsync(id, ct);
+
+    [HttpPost("products"), RequirePermission(Permissions.ProductsManage)]
+    public async Task<ActionResult<ProductDto>> Create(SaveProductRequest request, CancellationToken ct)
+    {
+        var created = await products.CreateAsync(request, ct);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+    }
+
+    [HttpPut("products/{id:int}"), RequirePermission(Permissions.ProductsManage)]
+    public Task<ProductDto> Update(int id, SaveProductRequest request, CancellationToken ct) => products.UpdateAsync(id, request, ct);
+
+    [HttpDelete("products/{id:int}"), RequirePermission(Permissions.ProductsManage)]
+    public async Task<IActionResult> Deactivate(int id, CancellationToken ct)
+    {
+        await products.DeactivateAsync(id, ct);
         return NoContent();
     }
 }

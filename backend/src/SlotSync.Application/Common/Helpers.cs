@@ -44,6 +44,16 @@ public static class CurrentUserExtensions
     public static Guid RequireId(this ICurrentUser user) =>
         user.UserId ?? throw new AuthenticationFailedException("Authentication required.");
 
+    // null = every warehouse (warehouse.all); otherwise only the assigned ones (possibly none).
+    public static IReadOnlyCollection<int>? AllowedWarehouses(this ICurrentUser user) =>
+        user.Has(Permissions.WarehouseAll) ? null : user.AssignedWarehouseIds;
+
+    // Out-of-scope warehouses are reported as 404, not 403: don't reveal that they exist.
+    public static void EnsureWarehouse(this ICurrentUser user, int warehouseId)
+    {
+        if (user.AllowedWarehouses() is { } ids && !ids.Contains(warehouseId)) throw new NotFoundException("Warehouse", warehouseId);
+    }
+
     // workspace.admin = sees and manages every building/space/booking on the workspace marketplace.
     public static bool ManagesAllSpaces(this ICurrentUser user) => user.Has(Permissions.WorkspaceAdmin);
 

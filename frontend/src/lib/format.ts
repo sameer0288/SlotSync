@@ -2,6 +2,11 @@ export function money(minor: number, currency = 'INR') {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: minor % 100 === 0 ? 0 : 2 }).format(minor / 100)
 }
 
+// Warehouse module money is decimal rupees (not paise like workspace bookings).
+export function rupees(amount: number) {
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)
+}
+
 export function compactMoney(minor: number, currency = 'INR') {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(minor / 100)
 }

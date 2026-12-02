@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using SlotSync.Domain.Access;
 using SlotSync.Domain.Entities;
+using SlotSync.Domain.Inventory;
 using SlotSync.Domain.Enums;
 
 namespace SlotSync.Application.Common;
@@ -24,6 +25,11 @@ public interface IAppDbContext
     DbSet<Role> Roles { get; }
     DbSet<Permission> AppPermissions { get; }
     DbSet<UserRoleAssignment> UserRoles { get; }
+    DbSet<Warehouse> Warehouses { get; }
+    DbSet<WarehouseLocation> WarehouseLocations { get; }
+    DbSet<UserWarehouse> UserWarehouses { get; }
+    DbSet<ProductCategory> ProductCategories { get; }
+    DbSet<Product> Products { get; }
     ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 
@@ -42,6 +48,7 @@ public interface ICurrentUser
 {
     Guid? UserId { get; }
     bool Has(string permission);
+    IReadOnlyCollection<int> AssignedWarehouseIds { get; } // only meaningful without warehouse.all
 }
 
 public interface IPasswordHasher

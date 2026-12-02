@@ -1,4 +1,14 @@
-# Database design — Warehouse & Logistics (proposed additions)
+# Database design — Warehouse & Logistics
+
+> **Implemented so far (M1–M3):** DocumentSequences; Roles, Permissions, RolePermissions, UserRoles; Warehouses, WarehouseLocations, UserWarehouses, ProductCategories, Products. Everything else below is planned.
+>
+> **Deviations from the original proposal (and why):**
+> - Products use a `Guid Version` concurrency token (rotated on every save) instead of SQL `rowversion`: identical behaviour on SQL Server, and it also works on SQLite, which the fast tests use. Same pattern as `Resource.BookingVersion`.
+> - `Warehouses.CapacityUnits` is **not stored**: capacity = Σ active storage-bin capacity, computed in the query (no duplicated value to drift).
+> - `WarehouseLocations` gained `Type` (Storage / Receiving / Dispatch / Quarantine) for putaway and damaged goods.
+> - `ProductCategories.ParentId` dropped for now (flat list is enough; add when a real hierarchy is needed).
+> - `Products.Unit` stored as text (`'Kilogram'`) so the table is readable in SQL tools.
+> - Decimal CHECK constraints are applied on SQL Server only; SQLite stores decimals as text and can't compare them.
 
 Same SQL Server database, same `AppDbContext`, new EF migrations. Existing tables are untouched except `Users` (roles move to `UserRoles`, D14). Conventions: `int` identity keys for reference data, `Guid` for documents; UTC `datetime2`; money `decimal(18,2)`; quantity `decimal(18,3)`; `rowversion` where rows are edited concurrently.
 

@@ -80,6 +80,7 @@ public class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUser
     private UserAccess? Access => accessor.HttpContext?.Items[AccessMiddleware.ItemKey] as UserAccess;
     public Guid? UserId => Access?.UserId;
     public bool Has(string permission) => Access?.Permissions.Contains(permission) == true;
+    public IReadOnlyCollection<int> AssignedWarehouseIds => Access?.WarehouseIds ?? [];
 }
 
 /// <summary>

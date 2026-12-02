@@ -1,6 +1,6 @@
 # Role & permission matrix
 
-**Status:** ✅ Roles, permissions, backend enforcement, escalation guard and admin UI implemented in M2. ⬜ Warehouse scope (`W`) arrives with warehouses in M3 — until then `W` behaves like ✓. Source of truth in code: `SlotSync.Domain/Access/Access.cs`.
+**Status:** ✅ Roles, permissions, backend enforcement, escalation guard and admin UI implemented in M2. ✅ Warehouse scope (`W`) implemented in M3: roles without `warehouse.all` (Warehouse Manager, Inventory Manager, Staff) only see warehouses assigned in **Users → Warehouses**; others get 404. Source of truth in code: `SlotSync.Domain/Access/Access.cs`.
 
 Enforced on the **backend** with `[RequirePermission(...)]`; the frontend only hides what the API would refuse.
 `W` = only in warehouses assigned to the user (`UserWarehouses`). ✓ = everywhere.
@@ -11,7 +11,7 @@ Enforced on the **backend** with `[RequirePermission(...)]`; the frontend only h
 | Dashboard | `dashboard.view`, `reports.view` |
 | Products | `products.view`, `products.manage` |
 | Inventory | `inventory.view`, `inventory.move` (stock in/out), `inventory.adjust` (request), `inventory.approve` (approve adjustments), `inventory.transfer`, `inventory.reconcile` |
-| Warehouses | `warehouse.view`, `warehouse.manage` |
+| Warehouses | `warehouse.view`, `warehouse.manage`, `warehouse.all` (not limited to assigned warehouses: Super/Org Admin, Purchase, Sales, Finance, Transport managers) |
 | Purchasing | `suppliers.manage`, `purchase.view`, `purchase.create`, `purchase.approve`, `goods_receipt.create` |
 | Sales | `customers.manage`, `sales.view`, `sales.create`, `sales.approve` |
 | Logistics | `shipment.view`, `shipment.dispatch`, `shipment.update_status` |

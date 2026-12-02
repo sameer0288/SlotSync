@@ -14,6 +14,7 @@ public class User
     public DateTime CreatedAtUtc { get; set; }
     public List<Booking> Bookings { get; set; } = [];
     public List<Access.UserRoleAssignment> Roles { get; set; } = [];
+    public List<Inventory.UserWarehouse> Warehouses { get; set; } = [];
 }
 
 public class City

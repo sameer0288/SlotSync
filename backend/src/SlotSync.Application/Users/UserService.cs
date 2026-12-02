@@ -6,12 +6,14 @@ using SlotSync.Application.Common;
 using SlotSync.Domain.Access;
 using SlotSync.Domain.Entities;
 using SlotSync.Domain.Exceptions;
+using SlotSync.Domain.Inventory;
 
 namespace SlotSync.Application.Users;
 
 public record UserQuery(string? Search = null, string? Role = null, int Page = 1, int PageSize = 20);
 public record SetUserStatusRequest(bool IsActive);
 public record SetUserRolesRequest([Required, MinLength(1)] List<int> RoleIds);
+public record SetUserWarehousesRequest([Required] List<int> WarehouseIds);
 public record AuditLogDto(long Id, Guid? UserId, string? UserName, string Action, string EntityType, string EntityId, string? Details, DateTime CreatedAtUtc);
 
 /// <summary>
@@ -60,6 +62,23 @@ public class UserService(IAppDbContext db, ICurrentUser currentUser, TimeProvide
         user.Roles.AddRange(roleIds.Where(r => user.Roles.All(x => x.RoleId != r))
             .Select(r => new UserRoleAssignment { UserId = id, RoleId = r }).ToList());
         db.Audit(currentUser.UserId, "user.roles_changed", nameof(User), id, clock.UtcNow(), string.Join(", ", roles.Select(r => r.Name)));
+        await db.SaveChangesAsync(ct);
+        AccessService.InvalidateAll();
+        return await GetAsync(id, ct);
+    }
+
+    // Which warehouses a scoped user (no warehouse.all) may work in. You can only hand out warehouses you can access.
+    public async Task<UserDto> SetWarehousesAsync(Guid id, SetUserWarehousesRequest request, CancellationToken ct)
+    {
+        var user = await LoadManageable(id, ct);
+        var ids = request.WarehouseIds.Distinct().ToList();
+        if (await db.Warehouses.CountAsync(w => ids.Contains(w.Id), ct) != ids.Count) throw new DomainException("One or more warehouses do not exist.");
+        foreach (var w in ids) currentUser.EnsureWarehouse(w);
+
+        var current = await db.UserWarehouses.Where(uw => uw.UserId == id).ToListAsync(ct);
+        db.UserWarehouses.RemoveRange(current.Where(c => !ids.Contains(c.WarehouseId)));
+        db.UserWarehouses.AddRange(ids.Where(w => current.All(c => c.WarehouseId != w)).Select(w => new UserWarehouse { UserId = id, WarehouseId = w }));
+        db.Audit(currentUser.UserId, "user.warehouses_changed", nameof(User), id, clock.UtcNow(), string.Join(",", ids));
         await db.SaveChangesAsync(ct);
         AccessService.InvalidateAll();
         return await GetAsync(id, ct);

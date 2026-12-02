@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart3, Building2, CalendarDays, CalendarRange, ClipboardList, Compass, DoorOpen, LayoutGrid,
-  ListChecks, LogOut, Menu, ScrollText, Search, SearchCheck, ShieldCheck, Users, X, type LucideIcon,
+  ListChecks, LogOut, Menu, Package, ScrollText, Search, SearchCheck, ShieldCheck, Tags, Users, Warehouse, X, type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { HOSTING, P } from '../lib/permissions'
@@ -16,6 +16,13 @@ const sections: { title: string; items: NavItem[] }[] = [
     items: [
       { to: '/dashboard', label: 'Overview', icon: LayoutGrid, auth: true },
       { to: '/analytics', label: 'Analytics', icon: BarChart3, perms: HOSTING },
+    ],
+  },
+  {
+    title: 'Inventory',
+    items: [
+      { to: '/inventory/products', label: 'Products', icon: Package, perms: [P.ProductsView] },
+      { to: '/inventory/categories', label: 'Categories', icon: Tags, perms: [P.ProductsView] },
     ],
   },
   {
@@ -39,6 +46,7 @@ const sections: { title: string; items: NavItem[] }[] = [
   {
     title: 'Administration',
     items: [
+      { to: '/warehouses', label: 'Warehouses', icon: Warehouse, perms: [P.WarehouseView] },
       { to: '/admin/users', label: 'Users', icon: Users, perms: [P.UsersManage] },
       { to: '/admin/roles', label: 'Roles & permissions', icon: ShieldCheck, perms: [P.RolesManage, P.UsersManage] },
       { to: '/admin/audit', label: 'Audit logs', icon: ScrollText, perms: [P.AuditView] },

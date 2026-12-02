@@ -6,6 +6,7 @@
     <Project Path="src/SlotSync.Infrastructure/SlotSync.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SlotSync.DatabaseTests/SlotSync.DatabaseTests.csproj" />
     <Project Path="tests/SlotSync.IntegrationTests/SlotSync.IntegrationTests.csproj" />
     <Project Path="tests/SlotSync.UnitTests/SlotSync.UnitTests.csproj" />
   </Folder>
