@@ -16,6 +16,7 @@ Enforced on the **backend** with `[RequirePermission(...)]`; the frontend only h
 | Returns | `returns.view`, `returns.manage`, `returns.inspect` |
 | Finance | `invoice.view`, `invoice.manage`, `payment.record` |
 | Admin | `users.manage`, `roles.manage`, `audit.view`, `config.manage` |
+| Transport (TMS, M10+) | `fleet.view`, `fleet.manage`, `trip.view`, `trip.plan`, `trip.dispatch`, `trip.update_stop`, `pod.capture`, `transport.reports` — two extra roles, **Transport Manager** and **Driver** (own trips only); see [TMS_PLAN.md](TMS_PLAN.md#4-roles-and-permissions-added-to-role_permission_matrix) |
 | Workspace (existing) | `workspace.book`, `workspace.host`, `workspace.analytics` |
 
 ## Matrix

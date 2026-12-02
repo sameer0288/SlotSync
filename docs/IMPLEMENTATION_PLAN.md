@@ -12,15 +12,18 @@ Each milestone ends with: build, all tests (old + new), migration applied to the
 | M6 | **Outbound** | Customers, sales orders (availability check + reservation), dispatch/shipments with validated lifecycle + history, delivery tracking page | M4 | Reservation leaks on cancel → release in same transaction; tests |
 | M7 | **Returns + finance** | Customer/supplier returns with inspection (damaged → `Damaged`, never sellable), purchase/sales invoices from orders, partial payments, outstanding balances | M5, M6 | Decimal rounding per line vs total → round per line, documented |
 | M8 | **Dashboard + analytics (reference design)** | Overview KPIs (all real), stock-flow chart (received vs dispatched, hatched bars, warehouse/category/date filters), stock alerts, shipment timeline, warehouse utilization (stacked by zone), analytics page; Vitest for key UI logic | M4–M7 | Slow aggregates → indexes from DATABASE_DESIGN, measure with DMVs |
-| M9 | **Seed, reliability, docs** | Realistic WMS seed via services, health checks for DB, backup/restore runbook, README rewrite (Mermaid diagrams, setup, API examples, roles), API_REFERENCE, SECURITY, DEPLOYMENT, AI_ROADMAP, FAILURE_RECOVERY; Implemented / Partial / Planned table | all | Docs drifting from code → written last, checked against Swagger |
+| M10 | **TMS: fleet + trip planning** | Carriers, vehicles, drivers, product weight/volume, trips with capacity check, dispatch — see [TMS_PLAN.md](TMS_PLAN.md) | M6 | Double-assignment of a vehicle → filtered unique index + test |
+| M11 | **TMS: execution + cost** | Stops, proof of delivery, failed delivery and re-plan, driver mobile view, rate cards, trip cost allocation | M10 | Rounding in cost split |
+| M12 | **TMS: dashboard + reports** | On-time %, fleet utilisation, cost/km, transport seed data | M11 | — |
+| M13 | **Seed, reliability, docs** (was M9; runs last so docs describe the finished system) | Realistic WMS + TMS seed via services, health checks for DB, backup/restore runbook, README rewrite (Mermaid diagrams, setup, API examples, roles), API_REFERENCE, SECURITY, DEPLOYMENT, AI_ROADMAP, FAILURE_RECOVERY; Implemented / Partial / Planned table | all | Docs drifting from code → written last, checked against Swagger |
 
 Spec milestones 1–14 map onto these: audit (done) → M1; DB design spread across M2–M7 (one migration per milestone); testing, performance, logging and deployment are part of **every** milestone rather than left to the end.
 
 ## Out of scope for this upgrade (documented as Planned)
-Multi-tenancy (D2), refresh tokens / httpOnly cookies, real carrier APIs and live GPS tracking, real payment gateway, AI scanner/assistant (interfaces + roadmap only, D13), barcode camera scanning, email/SMS notifications, PDF invoice rendering, cloud deployment.
+Multi-tenancy (D2), refresh tokens / httpOnly cookies, real carrier APIs, live GPS tracking and route optimisation (TMS roadmap), real payment gateway, AI scanner/assistant (interfaces + roadmap only, D13), barcode camera scanning, email/SMS notifications, PDF invoice rendering, cloud deployment.
 
 ## Size estimate
-Roughly 40 new tables, ~80 endpoints, ~30 pages, ~100 new tests. Built incrementally; each milestone is usable on its own.
+Roughly 50 new tables, ~100 endpoints, ~36 pages, ~130 new tests. Module coverage: [PRODUCT_SCOPE.md](PRODUCT_SCOPE.md). Built incrementally; each milestone is usable on its own.
 
 ## Progress
 | Milestone | Status | Verified |
