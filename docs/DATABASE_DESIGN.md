@@ -1,6 +1,7 @@
 # Database design — Warehouse & Logistics
 
-> **Implemented so far (M1–M4):** DocumentSequences; Roles, Permissions, RolePermissions, UserRoles; Warehouses, WarehouseLocations, UserWarehouses, ProductCategories, Products; InventoryBalances, InventoryTransactions, StockAdjustments(+Lines), StockTransfers(+Lines), StockCounts(+Lines). Everything else below is planned.
+> **Implemented so far (M1–M4):** DocumentSequences; Roles, Permissions, RolePermissions, UserRoles; Warehouses, WarehouseLocations, UserWarehouses, ProductCategories, Products; InventoryBalances, InventoryTransactions, StockAdjustments(+Lines), StockTransfers(+Lines), StockCounts(+Lines); Suppliers, PurchaseOrders(+Lines), GoodsReceipts(+Lines), Shipments, ShipmentStatusHistory (inbound). Everything else below is planned.
+> - **Purchasing (M5):** PO lines carry their own computed subtotal/GST/total (rounded per line, half away from zero) and the header sums them — the server always recalculates; `PurchaseOrders.Version` is a concurrency token so two GRNs (or a stale screen) can't act on the same PO at once. GRN lines record shipped / accepted / damaged / missing; only accepted units count toward the PO, damaged units are booked as Damaged stock at the quarantine location. `GoodsReceipts.IdempotencyKey` is filtered-unique. One `Shipments` table serves both directions (`Direction`), with an append-only `ShipmentStatusHistory`.
 >
 > **Deviations from the original proposal (and why):**
 > - Products use a `Guid Version` concurrency token (rotated on every save) instead of SQL `rowversion`: identical behaviour on SQL Server, and it also works on SQLite, which the fast tests use. Same pattern as `Resource.BookingVersion`.

@@ -28,10 +28,12 @@ public static class DocumentNumbers
 
             // First document of this prefix/year: create the counter. If another request created it at the
             // same moment, the primary key rejects ours and we loop back to the UPDATE.
-            db.DocumentSequences.Add(new DocumentSequence { Prefix = prefix, Year = year, NextValue = 2 });
+            var counter = db.DocumentSequences.Add(new DocumentSequence { Prefix = prefix, Year = year, NextValue = 2 }).Entity;
             try
             {
                 await db.SaveChangesAsync(ct);
+                // Later increments use ExecuteUpdate, so a tracked copy would only ever be stale.
+                db.ChangeTracker.Entries<DocumentSequence>().Where(e => e.Entity == counter).ToList().ForEach(e => e.State = EntityState.Detached);
                 return Format(prefix, year, 1);
             }
             catch (DbUpdateException) when (attempt < 2)

@@ -12,6 +12,11 @@ export function qty(n: number) {
   return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }).format(n)
 }
 
+// Same rule as the server (PurchaseMath): round each line to paise, half away from zero. Display only; the server recalculates.
+export function round2(n: number) {
+  return (Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-9)) / 100
+}
+
 export function compactMoney(minor: number, currency = 'INR') {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(minor / 100)
 }

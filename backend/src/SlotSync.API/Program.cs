@@ -24,6 +24,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.Configure<SlotSync.Application.Inventory.PurchasingOptions>(builder.Configuration.GetSection("Purchasing"));
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter())); // "Confirmed" not 1
@@ -107,6 +108,7 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
         await DataSeeder.EnsureRoleUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher>(), TimeProvider.System.GetUtcNow().UtcDateTime);
         await WarehouseSeeder.SeedAsync(db, TimeProvider.System.GetUtcNow().UtcDateTime);
         await InventorySeeder.SeedAsync(db, TimeProvider.System.GetUtcNow().UtcDateTime, app.Logger);
+        await PurchasingSeeder.SeedAsync(db, TimeProvider.System.GetUtcNow().UtcDateTime, app.Logger);
     }
 }
 

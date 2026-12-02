@@ -17,6 +17,13 @@ export const P = {
   InventoryApprove: 'inventory.approve',
   InventoryTransfer: 'inventory.transfer',
   InventoryReconcile: 'inventory.reconcile',
+  SuppliersManage: 'suppliers.manage',
+  PurchaseView: 'purchase.view',
+  PurchaseCreate: 'purchase.create',
+  PurchaseApprove: 'purchase.approve',
+  GoodsReceiptCreate: 'goods_receipt.create',
+  ShipmentView: 'shipment.view',
+  ShipmentUpdateStatus: 'shipment.update_status',
 } as const
 
 // Pages for hosting / workspace analytics: own buildings (host) or all of them (admin).

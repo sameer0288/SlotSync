@@ -30,10 +30,10 @@ flowchart LR
 | Warehouses, zones, bins, capacity | WMS | ✅ M3 | |
 | Stock balances + immutable ledger, in/out, reserve | WMS | ✅ M4 (release arrives with sales orders, M6) | |
 | Adjustments (approval), transfers, cycle counts/reconciliation | WMS | ✅ M4 | |
-| Goods receipt (partial, damaged, missing), putaway to bin | WMS | 🟡 M5 | |
+| Goods receipt (partial, damaged, missing), putaway to bin | WMS | ✅ M5 (putaway via stock Move) | |
 | Picking + packing tasks per sales order | WMS | 🟡 M6 | |
 | Batch / expiry tracking (FEFO pick) | WMS | ✅ batches, expiry, FEFO reservation (M4); ⬜ pick lists (M6) | |
-| Suppliers, purchase orders, inbound shipments | Logistics | 🟡 M5 | |
+| Suppliers, purchase orders, inbound shipments | Logistics | ✅ M5 | |
 | Customers, sales orders, dispatch, shipment lifecycle + history | Logistics | 🟡 M6 | |
 | Delivery tracking page (status timeline) | Logistics | 🟡 M6 | |
 | Customer / supplier returns with inspection | Logistics | 🟡 M7 | |

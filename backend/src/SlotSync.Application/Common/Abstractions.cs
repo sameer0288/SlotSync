@@ -35,6 +35,12 @@ public interface IAppDbContext
     DbSet<StockAdjustment> StockAdjustments { get; }
     DbSet<StockTransfer> StockTransfers { get; }
     DbSet<StockCount> StockCounts { get; }
+    DbSet<Supplier> Suppliers { get; }
+    DbSet<PurchaseOrder> PurchaseOrders { get; }
+    DbSet<PurchaseOrderLine> PurchaseOrderLines { get; }
+    DbSet<GoodsReceipt> GoodsReceipts { get; }
+    DbSet<Shipment> Shipments { get; }
+    DbSet<ShipmentStatusHistory> ShipmentStatusHistory { get; }
     ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 

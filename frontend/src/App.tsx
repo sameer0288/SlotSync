@@ -29,6 +29,12 @@ import Movements from './pages/inventory/Movements'
 import Adjustments from './pages/inventory/Adjustments'
 import Transfers from './pages/inventory/Transfers'
 import { CountSheet, Counts } from './pages/inventory/Counts'
+import Suppliers from './pages/inbound/Suppliers'
+import PurchaseOrders from './pages/inbound/PurchaseOrders'
+import PoEditor from './pages/inbound/PoEditor'
+import PoDetail from './pages/inbound/PoDetail'
+import Receipts from './pages/inbound/Receipts'
+import InboundShipments from './pages/inbound/InboundShipments'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Placeholder from './pages/Placeholder'
@@ -72,6 +78,13 @@ export default function App() {
         <Route path="inventory/counts" element={<RequireAuth perms={[P.InventoryView]}><Counts /></RequireAuth>} />
         <Route path="inventory/counts/:id" element={<RequireAuth perms={[P.InventoryView]}><CountSheet /></RequireAuth>} />
         <Route path="inventory/categories" element={<RequireAuth perms={[P.ProductsView]}><Categories /></RequireAuth>} />
+        <Route path="inbound/suppliers" element={<RequireAuth perms={[P.SuppliersManage, P.PurchaseView]}><Suppliers /></RequireAuth>} />
+        <Route path="inbound/purchase-orders" element={<RequireAuth perms={[P.PurchaseView]}><PurchaseOrders /></RequireAuth>} />
+        <Route path="inbound/purchase-orders/new" element={<RequireAuth perms={[P.PurchaseCreate]}><PoEditor /></RequireAuth>} />
+        <Route path="inbound/purchase-orders/:id" element={<RequireAuth perms={[P.PurchaseView, P.GoodsReceiptCreate]}><PoDetail /></RequireAuth>} />
+        <Route path="inbound/purchase-orders/:id/edit" element={<RequireAuth perms={[P.PurchaseCreate]}><PoEditor /></RequireAuth>} />
+        <Route path="inbound/receipts" element={<RequireAuth perms={[P.PurchaseView, P.GoodsReceiptCreate]}><Receipts /></RequireAuth>} />
+        <Route path="inbound/shipments" element={<RequireAuth perms={[P.ShipmentView, P.PurchaseView]}><InboundShipments /></RequireAuth>} />
         <Route path="warehouses" element={<RequireAuth perms={[P.WarehouseView]}><Warehouses /></RequireAuth>} />
         <Route path="warehouses/:id" element={<RequireAuth perms={[P.WarehouseView]}><WarehouseDetail /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth perms={[P.UsersManage]}><Users /></RequireAuth>} />

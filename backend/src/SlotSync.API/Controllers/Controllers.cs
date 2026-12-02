@@ -388,6 +388,79 @@ public class InventoryController(InventoryService inventory, StockDocumentServic
     public Task<CountDto> CancelCount(Guid id, CancellationToken ct) => docs.CancelCountAsync(id, ct);
 }
 
+// ============================ Inbound ============================
+
+[ApiController, Route("api")]
+public class PurchasingController(PurchasingService purchasing, ShipmentService shipments) : ControllerBase
+{
+    // ---- suppliers ----
+    [HttpGet("suppliers"), RequirePermission(Permissions.SuppliersManage, Permissions.PurchaseView)]
+    public Task<List<SupplierDto>> Suppliers([FromQuery] bool includeInactive, [FromQuery] string? search, CancellationToken ct) =>
+        purchasing.SuppliersAsync(includeInactive, search, ct);
+
+    [HttpPost("suppliers"), RequirePermission(Permissions.SuppliersManage)]
+    public async Task<ActionResult<SupplierDto>> CreateSupplier(SaveSupplierRequest r, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await purchasing.SaveSupplierAsync(null, r, ct));
+
+    [HttpPut("suppliers/{id:int}"), RequirePermission(Permissions.SuppliersManage)]
+    public Task<SupplierDto> UpdateSupplier(int id, SaveSupplierRequest r, CancellationToken ct) => purchasing.SaveSupplierAsync(id, r, ct);
+
+    // ---- purchase orders: Draft -> PendingApproval -> Approved -> (Partially)Received; every action checks the PO version ----
+    [HttpGet("purchase-orders"), RequirePermission(Permissions.PurchaseView)]
+    public Task<PagedResult<PurchaseOrderDto>> Orders([FromQuery] PoQuery q, CancellationToken ct) => purchasing.ListAsync(q, ct);
+
+    [HttpGet("purchase-orders/{id:guid}"), RequirePermission(Permissions.PurchaseView, Permissions.GoodsReceiptCreate)]
+    public Task<PurchaseOrderDto> Order(Guid id, CancellationToken ct) => purchasing.GetAsync(id, ct);
+
+    [HttpPost("purchase-orders"), RequirePermission(Permissions.PurchaseCreate)]
+    public async Task<ActionResult<PurchaseOrderDto>> CreateOrder(SavePurchaseOrderRequest r, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await purchasing.CreateAsync(r, ct));
+
+    [HttpPut("purchase-orders/{id:guid}"), RequirePermission(Permissions.PurchaseCreate)]
+    public Task<PurchaseOrderDto> UpdateOrder(Guid id, SavePurchaseOrderRequest r, CancellationToken ct) => purchasing.UpdateAsync(id, r, ct);
+
+    [HttpPost("purchase-orders/{id:guid}/submit"), RequirePermission(Permissions.PurchaseCreate)]
+    public Task<PurchaseOrderDto> Submit(Guid id, ReasonRequest r, CancellationToken ct) => purchasing.SubmitAsync(id, r, ct);
+
+    [HttpPost("purchase-orders/{id:guid}/approve"), RequirePermission(Permissions.PurchaseApprove)]
+    public Task<PurchaseOrderDto> Approve(Guid id, ReasonRequest r, CancellationToken ct) => purchasing.ApproveAsync(id, r, ct);
+
+    [HttpPost("purchase-orders/{id:guid}/reject"), RequirePermission(Permissions.PurchaseApprove)]
+    public Task<PurchaseOrderDto> Reject(Guid id, ReasonRequest r, CancellationToken ct) => purchasing.RejectAsync(id, r, ct);
+
+    [HttpPost("purchase-orders/{id:guid}/cancel"), RequirePermission(Permissions.PurchaseCreate, Permissions.PurchaseApprove)]
+    public Task<PurchaseOrderDto> Cancel(Guid id, ReasonRequest r, CancellationToken ct) => purchasing.CancelAsync(id, r, ct);
+
+    [HttpPost("purchase-orders/{id:guid}/close"), RequirePermission(Permissions.PurchaseApprove)]
+    public Task<PurchaseOrderDto> Close(Guid id, ReasonRequest r, CancellationToken ct) => purchasing.CloseAsync(id, r, ct);
+
+    // ---- goods receipt notes ----
+    [HttpGet("goods-receipts"), RequirePermission(Permissions.PurchaseView, Permissions.GoodsReceiptCreate)]
+    public Task<PagedResult<GoodsReceiptDto>> Receipts([FromQuery] Guid? purchaseOrderId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
+        purchasing.ReceiptsAsync(purchaseOrderId, page, pageSize, ct);
+
+    [HttpGet("goods-receipts/{id:guid}"), RequirePermission(Permissions.PurchaseView, Permissions.GoodsReceiptCreate)]
+    public Task<GoodsReceiptDto> Receipt(Guid id, CancellationToken ct) => purchasing.GetReceiptAsync(id, ct);
+
+    [HttpPost("goods-receipts"), RequirePermission(Permissions.GoodsReceiptCreate), EnableRateLimiting("writes")]
+    public async Task<ActionResult<GoodsReceiptDto>> Receive(CreateGoodsReceiptRequest r, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await purchasing.ReceiveAsync(r, string.IsNullOrWhiteSpace(key) || key.Length > 100 ? null : key, ct));
+
+    // ---- shipments (inbound now, outbound in M6) ----
+    [HttpGet("shipments"), RequirePermission(Permissions.ShipmentView, Permissions.PurchaseView)]
+    public Task<PagedResult<ShipmentDto>> Shipments([FromQuery] ShipmentQuery q, CancellationToken ct) => shipments.ListAsync(q, ct);
+
+    [HttpGet("shipments/{id:guid}"), RequirePermission(Permissions.ShipmentView, Permissions.PurchaseView)]
+    public Task<ShipmentDto> Shipment(Guid id, CancellationToken ct) => shipments.GetAsync(id, ct);
+
+    [HttpPost("purchase-orders/{id:guid}/shipments"), RequirePermission(Permissions.PurchaseCreate, Permissions.GoodsReceiptCreate)]
+    public async Task<ActionResult<ShipmentDto>> CreateInbound(Guid id, CreateInboundShipmentRequest r, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await shipments.CreateInboundAsync(id, r, ct));
+
+    [HttpPatch("shipments/{id:guid}/status"), RequirePermission(Permissions.ShipmentUpdateStatus, Permissions.PurchaseCreate)]
+    public Task<ShipmentDto> UpdateShipmentStatus(Guid id, ShipmentStatusRequest r, CancellationToken ct) => shipments.UpdateStatusAsync(id, r, ct);
+}
+
 public record CalendarWebhook(string ExternalEventId, string EventType);
 
 // Receives change notifications from the (simulated) calendar provider. Real providers sign their

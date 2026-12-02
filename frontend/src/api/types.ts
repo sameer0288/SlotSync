@@ -125,3 +125,37 @@ export interface StockCount {
   id: string; number: string; warehouseId: number; warehouseCode: string; zone: string | null; status: CountStatus; createdBy: string
   createdUtc: string; postedUtc: string | null; lineCount: number; countedLines: number; varianceLines: number; lines: DocLine[] | null
 }
+
+// ---------------- Inbound (M5) ----------------
+export interface Supplier {
+  id: number; code: string; name: string; contactName: string | null; email: string | null; phone: string | null; taxId: string | null
+  address: string; city: string | null; paymentTermsDays: number; isActive: boolean; openOrders: number
+}
+export type PoStatus = 'Draft' | 'PendingApproval' | 'Approved' | 'PartiallyReceived' | 'Received' | 'Closed' | 'Cancelled' | 'Rejected'
+export interface PoLine {
+  id: number; productId: number; sku: string; productName: string; unit: UnitOfMeasure; tracksExpiry: boolean; quantityOrdered: number
+  quantityReceived: number; quantityRemaining: number; unitPrice: number; taxRatePercent: number; lineSubtotal: number; lineTax: number; lineTotal: number
+}
+export interface PurchaseOrder {
+  id: string; number: string; supplierId: number; supplierName: string; warehouseId: number; warehouseCode: string; status: PoStatus
+  expectedDate: string; notes: string | null; subtotal: number; taxTotal: number; total: number; createdBy: string; createdById: string
+  createdUtc: string; submittedUtc: string | null; approvedBy: string | null; approvedUtc: string | null; statusReason: string | null
+  version: string; lineCount: number; lines: PoLine[] | null
+}
+export interface GrnLine {
+  id: number; purchaseOrderLineId: number; sku: string; productName: string; locationCode: string; batchNo: string; expiryDate: string | null
+  quantityShipped: number; quantityAccepted: number; quantityDamaged: number; quantityMissing: number
+}
+export interface GoodsReceipt {
+  id: string; number: string; purchaseOrderId: string; purchaseOrderNumber: string; supplierName: string; warehouseId: number; warehouseCode: string
+  supplierDeliveryNote: string | null; notes: string | null; receivedBy: string; receivedUtc: string
+  totalAccepted: number; totalDamaged: number; totalMissing: number; lines: GrnLine[] | null
+}
+export type ShipmentStatus = 'Created' | 'Confirmed' | 'Picking' | 'Packed' | 'Dispatched' | 'InTransit' | 'OutForDelivery' | 'Delivered' | 'Exception' | 'Cancelled'
+export interface ShipmentHistory { fromStatus: ShipmentStatus | null; toStatus: ShipmentStatus; note: string | null; changedBy: string | null; changedUtc: string }
+export interface Shipment {
+  id: string; number: string; direction: 'Inbound' | 'Outbound'; purchaseOrderId: string | null; orderNumber: string | null; counterparty: string | null
+  warehouseId: number; warehouseCode: string; status: ShipmentStatus; carrier: string | null; trackingRef: string | null; expectedUtc: string
+  dispatchedUtc: string | null; deliveredUtc: string | null; isLate: boolean; notes: string | null; createdUtc: string; version: string
+  nextStatuses: ShipmentStatus[]; history: ShipmentHistory[] | null
+}

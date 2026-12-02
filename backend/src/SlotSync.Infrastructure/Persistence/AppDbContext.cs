@@ -34,6 +34,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
     public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
     public DbSet<StockCount> StockCounts => Set<StockCount>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<ShipmentStatusHistory> ShipmentStatusHistory => Set<ShipmentStatusHistory>();
 
     public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)
     {
@@ -42,10 +48,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             if (attempt++ > 0) ChangeTracker.Clear(); // a retry must not see entities from the failed attempt
             await using var tx = await Database.BeginTransactionAsync(token);
-            var result = await work(token);
-            await SaveChangesAsync(token);
-            await tx.CommitAsync(token); // disposing without commit = rollback
-            return result;
+            try
+            {
+                var result = await work(token);
+                await SaveChangesAsync(token);
+                await tx.CommitAsync(token);
+                return result;
+            }
+            catch
+            {
+                // The database rolls back (disposing without commit); forget the in-memory entities too, or the next
+                // operation on this context would see rows that no longer exist (e.g. a document-number counter).
+                ChangeTracker.Clear();
+                throw;
+            }
         }, ct);
     }
 

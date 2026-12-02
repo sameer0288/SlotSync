@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  ArrowRightLeft, BarChart3, Boxes, Building2, ClipboardCheck, History, SlidersHorizontal, CalendarDays, CalendarRange, ClipboardList, Compass, DoorOpen, LayoutGrid,
+  ArrowRightLeft, BarChart3, Boxes, Building2, ClipboardCheck, Factory, FileText, History, PackageCheck, SlidersHorizontal, Truck, CalendarDays, CalendarRange, ClipboardList, Compass, DoorOpen, LayoutGrid,
   ListChecks, LogOut, Menu, Package, ScrollText, Search, SearchCheck, ShieldCheck, Tags, Users, Warehouse, X, type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
@@ -28,6 +28,15 @@ const sections: { title: string; items: NavItem[] }[] = [
       { to: '/inventory/transfers', label: 'Warehouse transfers', icon: ArrowRightLeft, perms: [P.InventoryView] },
       { to: '/inventory/counts', label: 'Stock counts', icon: ClipboardCheck, perms: [P.InventoryView] },
       { to: '/inventory/categories', label: 'Categories', icon: Tags, perms: [P.ProductsView] },
+    ],
+  },
+  {
+    title: 'Inbound',
+    items: [
+      { to: '/inbound/suppliers', label: 'Suppliers', icon: Factory, perms: [P.SuppliersManage, P.PurchaseView] },
+      { to: '/inbound/purchase-orders', label: 'Purchase orders', icon: FileText, perms: [P.PurchaseView] },
+      { to: '/inbound/receipts', label: 'Goods receipt notes', icon: PackageCheck, perms: [P.PurchaseView, P.GoodsReceiptCreate] },
+      { to: '/inbound/shipments', label: 'Inbound shipments', icon: Truck, perms: [P.ShipmentView, P.PurchaseView] },
     ],
   },
   {
