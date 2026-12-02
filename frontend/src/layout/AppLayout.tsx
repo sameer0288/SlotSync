@@ -2,20 +2,20 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart3, Building2, CalendarDays, CalendarRange, ClipboardList, Compass, DoorOpen, LayoutGrid,
-  ListChecks, LogOut, Menu, ScrollText, Search, SearchCheck, Users, X, type LucideIcon,
+  ListChecks, LogOut, Menu, ScrollText, Search, SearchCheck, ShieldCheck, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import type { Role } from '../api/types'
+import { HOSTING, P } from '../lib/permissions'
 
 // Navigation is data: later milestones add the Inventory / Inbound / Outbound / Finance sections here.
-// shortcut: visibility by role; switches to permission codes from /api/auth/me in Milestone 2.
-interface NavItem { to: string; label: string; icon: LucideIcon; roles?: Role[]; auth?: boolean; end?: boolean }
+// An item shows when the user holds ANY of its permissions (from /api/auth/me). The API enforces the same rules.
+interface NavItem { to: string; label: string; icon: LucideIcon; perms?: string[]; auth?: boolean; end?: boolean }
 const sections: { title: string; items: NavItem[] }[] = [
   {
     title: 'Dashboard',
     items: [
       { to: '/dashboard', label: 'Overview', icon: LayoutGrid, auth: true },
-      { to: '/analytics', label: 'Analytics', icon: BarChart3, roles: ['Host', 'Admin'] },
+      { to: '/analytics', label: 'Analytics', icon: BarChart3, perms: HOSTING },
     ],
   },
   {
@@ -31,16 +31,17 @@ const sections: { title: string; items: NavItem[] }[] = [
   {
     title: 'Hosting',
     items: [
-      { to: '/host/spaces', label: 'My spaces', icon: ListChecks, roles: ['Host', 'Admin'] },
-      { to: '/host/locations', label: 'Buildings', icon: Building2, roles: ['Host', 'Admin'] },
-      { to: '/host/bookings', label: 'Reservations', icon: ClipboardList, roles: ['Host', 'Admin'] },
+      { to: '/host/spaces', label: 'My spaces', icon: ListChecks, perms: HOSTING },
+      { to: '/host/locations', label: 'Buildings', icon: Building2, perms: HOSTING },
+      { to: '/host/bookings', label: 'Reservations', icon: ClipboardList, perms: HOSTING },
     ],
   },
   {
     title: 'Administration',
     items: [
-      { to: '/admin/users', label: 'Users', icon: Users, roles: ['Admin'] },
-      { to: '/admin/audit', label: 'Audit logs', icon: ScrollText, roles: ['Admin'] },
+      { to: '/admin/users', label: 'Users', icon: Users, perms: [P.UsersManage] },
+      { to: '/admin/roles', label: 'Roles & permissions', icon: ShieldCheck, perms: [P.RolesManage, P.UsersManage] },
+      { to: '/admin/audit', label: 'Audit logs', icon: ScrollText, perms: [P.AuditView] },
     ],
   },
 ]
@@ -56,12 +57,12 @@ function Logo() {
 
 export default function AppLayout() {
   const [open, setOpen] = useState(false)
-  const { user, logout } = useAuth()
+  const { user, logout, can } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
   const visible = sections
-    .map((s) => ({ ...s, items: s.items.filter((i) => (!i.auth || user) && (!i.roles || (user && i.roles.includes(user.role)))) }))
+    .map((s) => ({ ...s, items: s.items.filter((i) => (!i.auth || user) && (!i.perms || can(...i.perms))) }))
     .filter((s) => s.items.length > 0)
 
   const nav = (
@@ -159,7 +160,7 @@ export default function AppLayout() {
               <>
                 <div className="hidden text-right sm:block">
                   <p className="text-sm font-medium text-slate-900">{user.fullName}</p>
-                  <p className="text-xs text-slate-500">{user.role}</p>
+                  <p className="text-xs text-slate-500">{user.roles.join(', ')}</p>
                 </div>
                 <span className="grid size-9 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800" aria-hidden>{initials}</span>
               </>

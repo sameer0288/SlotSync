@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './layout/AppLayout'
 import { useAuth } from './auth/AuthContext'
-import type { Role } from './api/types'
+import { HOSTING, P } from './lib/permissions'
 import { Loading } from './components/ui'
 import Home from './pages/Home'
 import Search from './pages/Search'
@@ -19,18 +19,19 @@ import HostLocations from './pages/host/HostLocations'
 import HostBookings from './pages/host/HostBookings'
 import Users from './pages/admin/Users'
 import AuditLog from './pages/admin/AuditLog'
+import Roles from './pages/admin/Roles'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Placeholder from './pages/Placeholder'
 
 // Route guard: like a protected-route wrapper in any React app. The API enforces the same rules
 // server-side; this only keeps users away from pages that would fail anyway.
-function RequireAuth({ roles, children }: { roles?: Role[]; children: ReactNode }) {
-  const { user, loading } = useAuth()
+function RequireAuth({ perms, children }: { perms?: string[]; children: ReactNode }) {
+  const { user, loading, can } = useAuth()
   const location = useLocation()
   if (loading) return <Loading />
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
-  if (roles && !roles.includes(user.role)) return <Placeholder title="Not allowed" message="Your account does not have access to this page." />
+  if (perms && !can(...perms)) return <Placeholder title="Not allowed" message="Your account does not have access to this page." />
   return children
 }
 
@@ -48,14 +49,15 @@ export default function App() {
         <Route path="dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
         <Route path="checkout/:id" element={<RequireAuth><Checkout /></RequireAuth>} />
         <Route path="bookings" element={<RequireAuth><MyBookings /></RequireAuth>} />
-        <Route path="host/spaces" element={<RequireAuth roles={['Host', 'Admin']}><HostSpaces /></RequireAuth>} />
-        <Route path="host/spaces/new" element={<RequireAuth roles={['Host', 'Admin']}><SpaceForm /></RequireAuth>} />
-        <Route path="host/spaces/:id/edit" element={<RequireAuth roles={['Host', 'Admin']}><SpaceForm /></RequireAuth>} />
-        <Route path="host/locations" element={<RequireAuth roles={['Host', 'Admin']}><HostLocations /></RequireAuth>} />
-        <Route path="host/bookings" element={<RequireAuth roles={['Host', 'Admin']}><HostBookings /></RequireAuth>} />
-        <Route path="analytics" element={<RequireAuth roles={['Host', 'Admin']}><Analytics /></RequireAuth>} />
-        <Route path="admin/users" element={<RequireAuth roles={['Admin']}><Users /></RequireAuth>} />
-        <Route path="admin/audit" element={<RequireAuth roles={['Admin']}><AuditLog /></RequireAuth>} />
+        <Route path="host/spaces" element={<RequireAuth perms={HOSTING}><HostSpaces /></RequireAuth>} />
+        <Route path="host/spaces/new" element={<RequireAuth perms={HOSTING}><SpaceForm /></RequireAuth>} />
+        <Route path="host/spaces/:id/edit" element={<RequireAuth perms={HOSTING}><SpaceForm /></RequireAuth>} />
+        <Route path="host/locations" element={<RequireAuth perms={HOSTING}><HostLocations /></RequireAuth>} />
+        <Route path="host/bookings" element={<RequireAuth perms={HOSTING}><HostBookings /></RequireAuth>} />
+        <Route path="analytics" element={<RequireAuth perms={HOSTING}><Analytics /></RequireAuth>} />
+        <Route path="admin/users" element={<RequireAuth perms={[P.UsersManage]}><Users /></RequireAuth>} />
+        <Route path="admin/roles" element={<RequireAuth perms={[P.RolesManage, P.UsersManage]}><Roles /></RequireAuth>} />
+        <Route path="admin/audit" element={<RequireAuth perms={[P.AuditView]}><AuditLog /></RequireAuth>} />
         <Route path="*" element={<Placeholder title="Page not found" message="The page you are looking for does not exist." />} />
       </Route>
     </Routes>

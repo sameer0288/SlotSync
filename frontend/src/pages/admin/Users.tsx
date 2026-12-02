@@ -1,26 +1,29 @@
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../../api/client'
-import type { Paged, Role, User } from '../../api/types'
+import type { Paged, RoleInfo, User } from '../../api/types'
+import { useRoles } from '../../api/hooks'
 import { useAuth } from '../../auth/AuthContext'
 import { useToast } from '../../components/Toast'
-import { Badge, Card, ErrorState, Input, Loading, PageHeader, Pagination, Select } from '../../components/ui'
+import { Badge, Button, Card, ErrorState, Input, Loading, Modal, PageHeader, Pagination, Select } from '../../components/ui'
 
 export default function Users() {
   const { user: me } = useAuth()
   const qc = useQueryClient()
   const toast = useToast()
+  const roles = useRoles()
   const [search, setSearch] = useState('')
-  const [role, setRole] = useState<Role | ''>('')
+  const [role, setRole] = useState('')
   const [page, setPage] = useState(1)
+  const [editing, setEditing] = useState<User | null>(null)
 
   const data = useQuery({
     queryKey: ['users', search, role, page],
     queryFn: async () => (await api.get<Paged<User>>('/users', { params: { search: search || undefined, role: role || undefined, page, pageSize: 20 } })).data,
     placeholderData: keepPreviousData,
   })
-  const update = useMutation({
-    mutationFn: (u: { id: string; role: Role; isActive: boolean }) => api.put(`/users/${u.id}`, { role: u.role, isActive: u.isActive }),
+  const setStatus = useMutation({
+    mutationFn: (u: User) => api.put(`/users/${u.id}/status`, { isActive: !u.isActive }),
     onSuccess: () => { toast('User updated'); qc.invalidateQueries({ queryKey: ['users'] }) },
     onError: (e) => toast(errorMessage(e), 'error'),
   })
@@ -28,50 +31,89 @@ export default function Users() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader title="Users" subtitle={data.data ? `${data.data.totalCount} accounts` : undefined} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px]">
+      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_240px]">
         <Input label="Search" placeholder="Name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
-        <Select label="Role" value={role} onChange={(e) => { setRole(e.target.value as Role | ''); setPage(1) }}>
-          <option value="">All roles</option><option>Member</option><option>Host</option><option>Admin</option>
+        <Select label="Role" value={role} onChange={(e) => { setRole(e.target.value); setPage(1) }}>
+          <option value="">All roles</option>
+          {roles.data?.map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
         </Select>
       </div>
       {data.isPending && <Loading />}
       {data.isError && <ErrorState message={errorMessage(data.error)} />}
       {data.data && (
         <Card className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Joined</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Status</th></tr>
+              <tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Roles</th><th className="px-4 py-3">Joined</th><th className="px-4 py-3">Status</th><th className="px-4 py-3" /></tr>
             </thead>
             <tbody className={`divide-y divide-slate-100 ${data.isPlaceholderData ? 'opacity-60' : ''}`}>
-              {data.data.items.map((u) => (
-                <tr key={u.id}>
-                  <td className="px-4 py-3"><p className="font-medium text-slate-900">{u.fullName}</p><p className="text-xs text-slate-500">{u.email}</p></td>
-                  <td className="px-4 py-3 text-slate-600">{new Date(u.createdAtUtc).toLocaleDateString('en-IN')}</td>
-                  <td className="px-4 py-3">
-                    <select aria-label={`Role for ${u.fullName}`} value={u.role} disabled={u.id === me?.id || update.isPending}
-                      onChange={(e) => update.mutate({ id: u.id, role: e.target.value as Role, isActive: u.isActive })}
-                      className="rounded-lg border border-slate-300 px-2 py-1 text-sm">
-                      <option>Member</option><option>Host</option><option>Admin</option>
-                    </select>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Disabled'}</Badge>
-                      {u.id !== me?.id && (
-                        <button className="text-sm font-medium text-brand-700 hover:underline" disabled={update.isPending}
-                          onClick={() => update.mutate({ id: u.id, role: u.role, isActive: !u.isActive })}>
-                          {u.isActive ? 'Disable' : 'Enable'}
-                        </button>
+              {data.data.items.map((u) => {
+                const self = u.id === me?.id
+                return (
+                  <tr key={u.id}>
+                    <td className="px-4 py-3"><p className="font-medium text-slate-900">{u.fullName}{self && <span className="ml-2 text-xs font-normal text-slate-400">(you)</span>}</p><p className="text-xs text-slate-500">{u.email}</p></td>
+                    <td className="px-4 py-3"><div className="flex flex-wrap gap-1">{u.roles.map((r) => <Badge key={r} tone="blue">{r}</Badge>)}</div></td>
+                    <td className="px-4 py-3 text-slate-600">{new Date(u.createdAtUtc).toLocaleDateString('en-IN')}</td>
+                    <td className="px-4 py-3"><Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Disabled'}</Badge></td>
+                    <td className="px-4 py-3 text-right">
+                      {!self && (
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" className="px-2.5 py-1.5" onClick={() => setEditing(u)}>Roles</Button>
+                          <Button variant="ghost" className="px-2.5 py-1.5" disabled={setStatus.isPending} onClick={() => setStatus.mutate(u)}>
+                            {u.isActive ? 'Disable' : 'Enable'}
+                          </Button>
+                        </div>
                       )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </Card>
       )}
       {data.data && <Pagination page={page} totalPages={data.data.totalPages} onChange={setPage} />}
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={`Roles for ${editing?.fullName ?? ''}`}>
+        {editing && roles.data && <RoleEditor user={editing} roles={roles.data} onDone={() => setEditing(null)} />}
+      </Modal>
+    </div>
+  )
+}
+
+function RoleEditor({ user, roles, onDone }: { user: User; roles: RoleInfo[]; onDone: () => void }) {
+  const { can } = useAuth()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [selected, setSelected] = useState(() => roles.filter((r) => user.roles.includes(r.name)).map((r) => r.id))
+  const save = useMutation({
+    mutationFn: () => api.put(`/users/${user.id}/roles`, { roleIds: selected }),
+    onSuccess: () => { toast('Roles updated'); qc.invalidateQueries({ queryKey: ['users'] }); qc.invalidateQueries({ queryKey: ['roles'] }); onDone() },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  })
+
+  return (
+    <div>
+      <p className="text-sm text-slate-600">A user gets every permission of every role they hold. You can only grant roles whose permissions you have yourself.</p>
+      <div className="mt-4 max-h-80 space-y-1 overflow-y-auto pr-1">
+        {roles.map((r) => {
+          const grantable = r.permissions.every((p) => can(p))
+          const checked = selected.includes(r.id)
+          return (
+            <label key={r.id} className={`flex items-start gap-3 rounded-lg border px-3 py-2 ${checked ? 'border-brand-600 bg-brand-50' : 'border-slate-200'} ${grantable ? 'cursor-pointer' : 'opacity-50'}`}>
+              <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" disabled={!grantable} checked={checked}
+                onChange={(e) => setSelected(e.target.checked ? [...selected, r.id] : selected.filter((x) => x !== r.id))} />
+              <span>
+                <span className="block text-sm font-medium text-slate-900">{r.name}</span>
+                <span className="block text-xs text-slate-500">{r.description ?? `${r.permissions.length} permissions`}{!grantable && ' · includes permissions you don’t have'}</span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onDone}>Cancel</Button>
+        <Button loading={save.isPending} disabled={selected.length === 0} onClick={() => save.mutate()}>Save roles</Button>
+      </div>
     </div>
   )
 }

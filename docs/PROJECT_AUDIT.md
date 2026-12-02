@@ -27,10 +27,10 @@ None of the warehouse domain exists yet: products, SKUs, warehouses/bins, invent
 | # | Severity | Finding | Why it matters | Fix (milestone) |
 |---|---|---|---|---|
 | R1 | ✅ Fixed M1 | Rate limiter keys on `RemoteIpAddress`, but in Docker every request arrives from the nginx container. No `UseForwardedHeaders`. | In Compose, the "10 logins/min per IP" limit becomes **10 logins/min for everyone**. | Forwarded headers with known proxy (M1) |
-| R2 | **High** | Roles are a single enum column; authorization is role-only (`HostOrAdmin`, `Admin`). | Can't express "Purchase Manager may approve POs in Warehouse A only". | Roles/Permissions tables + permission policies (M2) |
+| R2 | ✅ Fixed M2 | Roles are a single enum column; authorization is role-only (`HostOrAdmin`, `Admin`). | Can't express "Purchase Manager may approve POs in Warehouse A only". | Roles/Permissions tables + permission policies (M2) |
 | R3 | ✅ Fixed M1 | `EnableRetryOnFailure` is on. Manual `BeginTransaction` without `CreateExecutionStrategy().ExecuteAsync(...)` throws at runtime. | Every multi-step inventory operation needs an explicit transaction. | Shared `ExecuteInTransactionAsync` helper (M1) |
 | R4 | Medium | Integration tests use SQLite. | SQLite has no `rowversion`, different locking; it cannot prove SQL Server concurrency. | Testcontainers SQL Server for concurrency tests (M3) |
-| R5 | Medium | JWT stored in `localStorage`, no refresh/revocation; a disabled user keeps access until expiry (2h). | XSS can steal tokens; deactivation is not immediate. | Permission lookup per request (cached) checks `IsActive`; refresh tokens later (M2, documented) |
+| R5 | 🟡 Partly fixed M2 (deactivation now immediate; token still in localStorage) | JWT stored in `localStorage`, no refresh/revocation; a disabled user keeps access until expiry (2h). | XSS can steal tokens; deactivation is not immediate. | Permission lookup per request (cached) checks `IsActive`; refresh tokens later (M2, documented) |
 | R6 | ✅ Fixed M1 | `Database:Seed` defaults to `true` in docker-compose; migrate-on-startup in all environments. | A production deploy would seed demo users with a known password. | Seed only in Development; migrations as a deploy step (M1) |
 | R7 | ✅ Fixed M1 | Swagger UI is exposed in Production. | Leaks API surface. | Development only or behind auth (M1) |
 | R8 | Low | Money is `long` paise (bookings) — the upgrade spec requires `decimal`. | Two money conventions in one codebase. | WMS uses `decimal(18,2)`; bookings unchanged, documented (decision D4) |

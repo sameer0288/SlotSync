@@ -1,8 +1,10 @@
+using SlotSync.Application.Access;
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using SlotSync.Application.Common;
+using SlotSync.Domain.Access;
 using SlotSync.Domain.Entities;
-using SlotSync.Domain.Enums;
 using SlotSync.Domain.Exceptions;
 
 namespace SlotSync.Application.Auth;
@@ -15,9 +17,12 @@ public record RegisterRequest(
 
 public record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
 
-public record UserDto(Guid Id, string FullName, string Email, UserRole Role, bool IsActive, DateTime CreatedAtUtc);
+public record UserDto(Guid Id, string FullName, string Email, bool IsActive, DateTime CreatedAtUtc, List<string> Roles);
 
-public record AuthResponse(string AccessToken, DateTime ExpiresAtUtc, UserDto User);
+// The signed-in user plus their effective permissions: the frontend builds its menu from this.
+public record MeDto(Guid Id, string FullName, string Email, bool IsActive, DateTime CreatedAtUtc, List<string> Roles, List<string> Permissions);
+
+public record AuthResponse(string AccessToken, DateTime ExpiresAtUtc, MeDto User);
 
 public class AuthService(IAppDbContext db, IPasswordHasher hasher, ITokenService tokens, TimeProvider clock, ICurrentUser currentUser)
 {
@@ -33,19 +38,23 @@ public class AuthService(IAppDbContext db, IPasswordHasher hasher, ITokenService
         if (await db.Users.AnyAsync(u => u.Email == email, ct))
             throw new ConflictException("An account with this email already exists.");
 
+        // Self-registration can only ever produce Member or Workspace Host. Staff roles are granted by admins.
+        var roleName = request.IsHost ? SystemRoles.WorkspaceHost : SystemRoles.Member;
+        var roleId = await db.Roles.Where(r => r.Name == roleName).Select(r => r.Id).FirstAsync(ct);
+
         var now = clock.UtcNow();
         var user = new User
         {
             FullName = request.FullName.Trim(),
             Email = email,
             PasswordHash = hasher.Hash(request.Password),
-            Role = request.IsHost ? UserRole.Host : UserRole.Member, // nobody can self-register as Admin
             CreatedAtUtc = now,
+            Roles = [new UserRoleAssignment { RoleId = roleId }],
         };
         db.Users.Add(user);
-        db.Audit(user.Id, "user.registered", nameof(User), user.Id, now);
+        db.Audit(user.Id, "user.registered", nameof(User), user.Id, now, roleName);
         await db.SaveChangesAsync(ct);
-        return Issue(user);
+        return await IssueAsync(user, ct);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct)
@@ -65,24 +74,27 @@ public class AuthService(IAppDbContext db, IPasswordHasher hasher, ITokenService
 
         db.Audit(user.Id, "user.login", nameof(User), user.Id, clock.UtcNow());
         await db.SaveChangesAsync(ct);
-        return Issue(user);
+        return await IssueAsync(user, ct);
     }
 
-    public async Task<UserDto> MeAsync(CancellationToken ct)
-    {
-        var id = currentUser.RequireId();
-        return await db.Users.AsNoTracking().Where(u => u.Id == id).Select(ToDto).FirstOrDefaultAsync(ct)
-               ?? throw new NotFoundException(nameof(User), id);
-    }
+    public Task<MeDto> MeAsync(CancellationToken ct) => LoadMe(currentUser.RequireId(), ct);
 
-    private AuthResponse Issue(User user)
+    private async Task<AuthResponse> IssueAsync(User user, CancellationToken ct)
     {
         var (token, expires) = tokens.CreateToken(user);
-        return new AuthResponse(token, expires, MapUser(user));
+        return new AuthResponse(token, expires, await LoadMe(user.Id, ct));
     }
 
-    // Expression = translatable to SQL inside Select(); MapUser = the same mapping compiled once for in-memory objects.
-    internal static readonly System.Linq.Expressions.Expression<Func<User, UserDto>> ToDto =
-        u => new UserDto(u.Id, u.FullName, u.Email, u.Role, u.IsActive, u.CreatedAtUtc);
-    internal static readonly Func<User, UserDto> MapUser = ToDto.Compile();
+    private async Task<MeDto> LoadMe(Guid id, CancellationToken ct)
+    {
+        var u = await db.Users.AsNoTracking().Where(x => x.Id == id)
+                    .Select(x => new { x.Id, x.FullName, x.Email, x.IsActive, x.CreatedAtUtc }).FirstOrDefaultAsync(ct)
+                ?? throw new NotFoundException(nameof(User), id);
+        return new MeDto(u.Id, u.FullName, u.Email, u.IsActive, u.CreatedAtUtc,
+            await AccessService.RoleNamesAsync(db, id, ct), await AccessService.PermissionCodesAsync(db, id, ct));
+    }
+
+    // Expression = translated to SQL inside Select() (roles come back via a JOIN, no N+1).
+    internal static readonly Expression<Func<User, UserDto>> ToDto =
+        u => new UserDto(u.Id, u.FullName, u.Email, u.IsActive, u.CreatedAtUtc, u.Roles.Select(r => r.Role.Name).OrderBy(n => n).ToList());
 }

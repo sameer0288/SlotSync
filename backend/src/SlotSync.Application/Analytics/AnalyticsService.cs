@@ -144,7 +144,7 @@ public class AnalyticsService(IAppDbContext db, ICurrentUser currentUser, TimePr
     private IQueryable<Booking> Scoped(DateTime from, DateTime to)
     {
         var q = db.Bookings.AsNoTracking().Where(b => b.StartUtc >= from && b.StartUtc < to);
-        if (!currentUser.IsAdmin())
+        if (!currentUser.ManagesAllSpaces())
         {
             var id = currentUser.RequireId();
             q = q.Where(b => b.Resource.Location.HostId == id);
@@ -156,7 +156,7 @@ public class AnalyticsService(IAppDbContext db, ICurrentUser currentUser, TimePr
     private async Task<Dictionary<int, double>> AvailableMinutesByResource(DateTime from, DateTime to, CancellationToken ct)
     {
         var q = db.Resources.AsNoTracking().Where(r => r.IsActive);
-        if (!currentUser.IsAdmin())
+        if (!currentUser.ManagesAllSpaces())
         {
             var id = currentUser.RequireId();
             q = q.Where(r => r.Location.HostId == id);

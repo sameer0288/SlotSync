@@ -29,3 +29,4 @@ Roughly 50 new tables, ~100 endpoints, ~36 pages, ~130 new tests. Module coverag
 | Milestone | Status | Verified |
 |---|---|---|
 | M1 Hardening + foundations | ✅ Done | 43 unit + 15 integration tests pass; migration `AddDocumentSequences` applied to local DB (22,482 bookings intact); 15 pages checked in browser at 1366px and 375px, no console errors; lint 0 warnings |
+| M2 RBAC | ✅ Done | 46 unit + 24 integration tests pass (9 new RBAC integration tests: 403s, disabled user → 401, escalation guard, custom roles, built-in read-only, self-registration); migration `AddRbac` applied: 109 existing users mapped (0 without role), 22k bookings intact; sidebar verified for member / host / finance / org admin / super admin; booking + payment flow still works |

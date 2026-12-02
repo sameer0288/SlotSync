@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using SlotSync.Domain.Access;
 using SlotSync.Domain.Entities;
 using SlotSync.Domain.Enums;
 
@@ -20,6 +21,9 @@ public interface IAppDbContext
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<CalendarSyncJob> CalendarSyncJobs { get; }
     DbSet<DocumentSequence> DocumentSequences { get; }
+    DbSet<Role> Roles { get; }
+    DbSet<Permission> AppPermissions { get; }
+    DbSet<UserRoleAssignment> UserRoles { get; }
     ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 
@@ -32,11 +36,12 @@ public interface IAppDbContext
     Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct);
 }
 
-// Who is calling? Implemented in the API layer from the JWT claims.
+// Who is calling, and what may they do? Implemented in the API layer: id from the JWT,
+// permissions loaded from the database per request (never from the token, so revocation is quick).
 public interface ICurrentUser
 {
     Guid? UserId { get; }
-    UserRole? Role { get; }
+    bool Has(string permission);
 }
 
 public interface IPasswordHasher

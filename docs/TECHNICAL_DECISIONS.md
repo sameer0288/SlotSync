@@ -1,6 +1,6 @@
 # Technical decisions for the Warehouse & Logistics upgrade
 
-Status: **Proposed** — awaiting approval. Each decision lists the alternative rejected and why.
+Status: **Approved** 2026-12-02. D3, D7, D8, D9, D12, D14 implemented (M1–M2); the rest apply to later milestones. Each decision lists the alternative rejected and why.
 
 | # | Decision | Alternative rejected | Reason |
 |---|---|---|---|

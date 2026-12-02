@@ -45,12 +45,12 @@ public class TokenService(IOptions<JwtOptions> options, TimeProvider clock) : IT
             NotBefore = now,
             Expires = expires,
             // Claims = facts about the user, readable by anyone holding the token (signed, NOT encrypted). No secrets here.
+            // No roles/permissions: those are loaded per request so a role change or deactivation applies within 60 s.
             Subject = new ClaimsIdentity(
             [
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email),
                 new Claim(JwtRegisteredClaimNames.Name, user.FullName),
-                new Claim("role", user.Role.ToString()),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             ]),
             SigningCredentials = new SigningCredentials(SigningKey(o.Key), SecurityAlgorithms.HmacSha256),

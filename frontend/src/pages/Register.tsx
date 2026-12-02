@@ -22,7 +22,7 @@ export default function Register() {
     setError('')
     try {
       const user = await register(form.fullName, form.email, form.password, form.isHost)
-      navigate(user.role === 'Host' ? '/host/locations' : '/dashboard', { replace: true })
+      navigate(user.roles.includes('Workspace Host') ? '/host/locations' : '/dashboard', { replace: true })
     } catch (err) {
       setError(errorMessage(err))
     } finally {

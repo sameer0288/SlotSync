@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { errorMessage } from '../api/client'
+import { HOSTING } from '../lib/permissions'
 import { Button, Input } from '../components/ui'
 
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
@@ -48,7 +49,7 @@ export default function Login() {
       const user = await login(email, password)
       const next = params.get('next')
       // Only follow same-site relative paths (prevents open-redirect via ?next=https://evil.com).
-      navigate(next?.startsWith('/') && !next.startsWith('//') ? next : user.role === 'Member' ? '/dashboard' : '/analytics', { replace: true })
+      navigate(next?.startsWith('/') && !next.startsWith('//') ? next : user.permissions.some((p) => HOSTING.includes(p)) ? '/analytics' : '/dashboard', { replace: true })
     } catch (err) {
       setError(errorMessage(err))
     } finally {

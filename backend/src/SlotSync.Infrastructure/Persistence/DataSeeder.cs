@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SlotSync.Application.Common;
+using SlotSync.Domain.Access;
 using SlotSync.Domain.Entities;
 using SlotSync.Domain.Enums;
 using SlotSync.Domain.Rules;
@@ -162,6 +163,47 @@ public static class DataSeeder
         total += await Flush(db, batch, ct);
         db.ChangeTracker.AutoDetectChangesEnabled = true;
         logger.LogInformation("Seeded {Users} users, {Resources} spaces, {Bookings} bookings", 100, resources.Count, total);
+    }
+
+    // One login per built-in staff role, e.g. warehouse@slotsync.dev. Idempotent: adds only missing ones.
+    // Runs after RbacSeeder.SyncAsync so the roles exist.
+    public static async Task EnsureRoleUsersAsync(AppDbContext db, IPasswordHasher hasher, DateTime nowUtc, CancellationToken ct = default)
+    {
+        (string Email, string Name, string Role)[] wanted =
+        [
+            ("orgadmin@slotsync.dev", "Omar OrgAdmin", SystemRoles.OrgAdmin),
+            ("warehouse@slotsync.dev", "Wasim Warehouse", SystemRoles.WarehouseManager),
+            ("inventory@slotsync.dev", "Isha Inventory", SystemRoles.InventoryManager),
+            ("purchase@slotsync.dev", "Pooja Purchase", SystemRoles.PurchaseManager),
+            ("sales@slotsync.dev", "Sahil Sales", SystemRoles.SalesManager),
+            ("finance@slotsync.dev", "Farah Finance", SystemRoles.FinanceManager),
+            ("staff@slotsync.dev", "Suresh Staff", SystemRoles.Staff),
+            ("transport@slotsync.dev", "Tarun Transport", SystemRoles.TransportManager),
+            ("driver@slotsync.dev", "Dev Driver", SystemRoles.Driver),
+        ];
+        var emails = wanted.Select(w => w.Email).ToList();
+        var existing = await db.Users.Include(u => u.Roles).Where(u => emails.Contains(u.Email)).ToDictionaryAsync(u => u.Email, ct);
+        var roles = await db.Roles.ToDictionaryAsync(r => r.Name, r => r.Id, ct);
+        var hash = hasher.Hash(DemoPassword);
+        foreach (var (email, name, role) in wanted)
+        {
+            if (!existing.TryGetValue(email, out var user))
+            {
+                db.Users.Add(new User
+                {
+                    FullName = name, Email = email, PasswordHash = hash, CreatedAtUtc = nowUtc,
+                    Roles = [new UserRoleAssignment { RoleId = roles[role] }],
+                });
+            }
+            else if (user.Roles.Count != 1 || user.Roles[0].RoleId != roles[role])
+            {
+                // Demo account drifted (e.g. after a migration rollback): put it back to exactly its intended role.
+                db.UserRoles.RemoveRange(user.Roles.Where(r => r.RoleId != roles[role]));
+                if (user.Roles.All(r => r.RoleId != roles[role]))
+                    db.UserRoles.Add(new UserRoleAssignment { UserId = user.Id, RoleId = roles[role] });
+            }
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     private static async Task<int> Flush(AppDbContext db, List<Booking> batch, CancellationToken ct)

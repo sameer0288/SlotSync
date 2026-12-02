@@ -1,3 +1,4 @@
+using SlotSync.Domain.Access;
 using Microsoft.EntityFrameworkCore;
 using SlotSync.Domain.Entities;
 using SlotSync.Domain.Enums;
@@ -43,13 +44,14 @@ public static class CurrentUserExtensions
     public static Guid RequireId(this ICurrentUser user) =>
         user.UserId ?? throw new AuthenticationFailedException("Authentication required.");
 
-    public static bool IsAdmin(this ICurrentUser user) => user.Role == UserRole.Admin;
+    // workspace.admin = sees and manages every building/space/booking on the workspace marketplace.
+    public static bool ManagesAllSpaces(this ICurrentUser user) => user.Has(Permissions.WorkspaceAdmin);
 
-    // Admins manage everything; hosts manage only the buildings they own.
+    // Workspace admins manage everything; hosts manage only the buildings they own.
     public static void EnsureCanManage(this ICurrentUser user, Location location)
     {
-        if (user.IsAdmin()) return;
-        if (user.Role == UserRole.Host && location.HostId == user.UserId) return;
+        if (user.ManagesAllSpaces()) return;
+        if (user.Has(Permissions.WorkspaceHost) && location.HostId == user.UserId) return;
         throw new ForbiddenException("You can only manage your own locations.");
     }
 }

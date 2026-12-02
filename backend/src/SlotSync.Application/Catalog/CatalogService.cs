@@ -1,3 +1,4 @@
+using SlotSync.Domain.Access;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using SlotSync.Application.Common;
@@ -38,7 +39,7 @@ public class CatalogService(IAppDbContext db, ICurrentUser currentUser, TimeProv
         if (mine)
         {
             var id = currentUser.RequireId();
-            if (!currentUser.IsAdmin()) q = q.Where(l => l.HostId == id);
+            if (!currentUser.ManagesAllSpaces()) q = q.Where(l => l.HostId == id);
         }
         else q = q.Where(l => l.IsActive);
         if (cityId is not null) q = q.Where(l => l.CityId == cityId);
@@ -49,7 +50,7 @@ public class CatalogService(IAppDbContext db, ICurrentUser currentUser, TimeProv
     public async Task<LocationDto> CreateLocationAsync(SaveLocationRequest request, CancellationToken ct)
     {
         var hostId = currentUser.RequireId();
-        if (currentUser.Role is not (UserRole.Host or UserRole.Admin)) throw new ForbiddenException();
+        if (!currentUser.ManagesAllSpaces() && !currentUser.Has(Permissions.WorkspaceHost)) throw new ForbiddenException();
         if (!await db.Cities.AnyAsync(c => c.Id == request.CityId, ct)) throw new DomainException("Unknown city.");
 
         var location = new Location { HostId = hostId };

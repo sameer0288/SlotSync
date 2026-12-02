@@ -18,10 +18,11 @@ internal class FixedClock(DateTime utcNow) : TimeProvider
     public override DateTimeOffset GetUtcNow() => new(Now, TimeSpan.Zero);
 }
 
-internal class TestUser(Guid id, UserRole role) : ICurrentUser
+internal class TestUser(Guid id, params string[] permissions) : ICurrentUser
 {
     public Guid? UserId { get; set; } = id;
-    public UserRole? Role { get; set; } = role;
+    public HashSet<string> Permissions { get; } = [.. permissions];
+    public bool Has(string permission) => Permissions.Contains(permission);
 }
 
 /// <summary>
@@ -60,7 +61,7 @@ public sealed class BookingServiceTests : IDisposable
         _db.AddRange(host, member, _room);
         _db.SaveChanges();
 
-        _user = new TestUser(member.Id, UserRole.Member);
+        _user = new TestUser(member.Id, SlotSync.Domain.Access.Permissions.WorkspaceBook);
         _gateway.SetupGet(g => g.Name).Returns("mock");
         _gateway.Setup(g => g.ChargeAsync(It.IsAny<ChargeRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ChargeRequest r, CancellationToken _) =>

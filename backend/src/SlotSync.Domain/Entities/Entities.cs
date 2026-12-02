@@ -8,10 +8,12 @@ public class User
     public string FullName { get; set; } = "";
     public string Email { get; set; } = "";
     public string PasswordHash { get; set; } = "";
+    // Legacy single role (pre-RBAC). Only read once to migrate users into UserRoles; drop in a later migration (D14).
     public UserRole Role { get; set; } = UserRole.Member;
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; }
     public List<Booking> Bookings { get; set; } = [];
+    public List<Access.UserRoleAssignment> Roles { get; set; } = [];
 }
 
 public class City

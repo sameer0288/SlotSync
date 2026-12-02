@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using SlotSync.Application.Common;
+using SlotSync.Domain.Access;
 using SlotSync.Domain.Entities;
 
 namespace SlotSync.Infrastructure.Persistence;
@@ -19,6 +20,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<CalendarSyncJob> CalendarSyncJobs => Set<CalendarSyncJob>();
     public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Permission> AppPermissions => Set<Permission>();
+    public DbSet<UserRoleAssignment> UserRoles => Set<UserRoleAssignment>();
 
     public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)
     {
@@ -173,6 +177,52 @@ internal class AuditLogConfig : IEntityTypeConfiguration<AuditLog>
         e.Property(x => x.EntityId).HasMaxLength(64);
         e.Property(x => x.Details).HasMaxLength(1000);
         e.HasIndex(x => x.CreatedAtUtc);
+    }
+}
+
+internal class RoleConfig : IEntityTypeConfiguration<Role>
+{
+    public void Configure(EntityTypeBuilder<Role> e)
+    {
+        e.Property(x => x.Name).HasMaxLength(60);
+        e.Property(x => x.Description).HasMaxLength(300);
+        e.HasIndex(x => x.Name).IsUnique();
+        e.HasMany(x => x.Permissions).WithOne().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal class PermissionConfig : IEntityTypeConfiguration<Permission>
+{
+    public void Configure(EntityTypeBuilder<Permission> e)
+    {
+        e.ToTable("Permissions");
+        e.Property(x => x.Code).HasMaxLength(60);
+        e.Property(x => x.Module).HasMaxLength(40);
+        e.Property(x => x.Description).HasMaxLength(200);
+        e.HasIndex(x => x.Code).IsUnique();
+    }
+}
+
+internal class RolePermissionConfig : IEntityTypeConfiguration<RolePermission>
+{
+    public void Configure(EntityTypeBuilder<RolePermission> e)
+    {
+        e.ToTable("RolePermissions");
+        e.HasKey(x => new { x.RoleId, x.PermissionId });
+        e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal class UserRoleConfig : IEntityTypeConfiguration<UserRoleAssignment>
+{
+    public void Configure(EntityTypeBuilder<UserRoleAssignment> e)
+    {
+        e.ToTable("UserRoles");
+        e.HasKey(x => new { x.UserId, x.RoleId });
+        e.HasOne<User>().WithMany(u => u.Roles).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        // Restrict: a role still assigned to users can't be deleted (RoleService checks first, the FK is the backstop).
+        e.HasOne(x => x.Role).WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => x.RoleId);
     }
 }
 

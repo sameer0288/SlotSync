@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SlotSync.Application.Auth;
 using SlotSync.Application.Common;
+using SlotSync.Domain.Access;
 using SlotSync.Domain.Entities;
 using SlotSync.Domain.Enums;
 using SlotSync.Infrastructure.Persistence;
@@ -45,26 +46,49 @@ public class SlotSyncFactory : WebApplicationFactory<Program>
         });
     }
 
-    public async Task<HttpClient> ClientAsAsync(UserRole role)
+    // Legacy shorthand used by the workspace tests: Member / Host register through the API, Admin = Super Admin.
+    public async Task<HttpClient> ClientAsAsync(UserRole role) => role switch
     {
-        var email = $"{role.ToString().ToLowerInvariant()}-{Guid.NewGuid():N}@test.dev";
-        const string password = "Password123!";
-        if (role == UserRole.Admin)
-        {
-            // Nobody can register as Admin through the API, so insert one directly.
-            using var scope = Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.Users.Add(new User { FullName = "Test Admin", Email = email, Role = UserRole.Admin,
-                PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher>().Hash(password) });
-            await db.SaveChangesAsync();
-        }
-        else
-        {
-            var reg = await CreateClient().PostAsJsonAsync("/api/auth/register", new RegisterRequest("Test User", email, password, role == UserRole.Host));
-            reg.EnsureSuccessStatusCode();
-        }
+        UserRole.Member => (await RegisterAsync(isHost: false)).Client,
+        UserRole.Host => (await RegisterAsync(isHost: true)).Client,
+        _ => (await ClientWithRoleAsync(SystemRoles.SuperAdmin)).Client,
+    };
 
-        var login = await CreateClient().PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password));
+    // Staff roles can't self-register, so the user is inserted directly with that role.
+    public async Task<(HttpClient Client, Guid UserId)> ClientWithRoleAsync(params string[] roleNames)
+    {
+        var email = $"u-{Guid.NewGuid():N}@test.dev";
+        Guid id;
+        using (var scope = Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var roleIds = await db.Roles.Where(r => roleNames.Contains(r.Name)).Select(r => r.Id).ToListAsync();
+            var user = new User
+            {
+                FullName = $"Test {string.Join("+", roleNames)}", Email = email, CreatedAtUtc = DateTime.UtcNow,
+                PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher>().Hash(Password),
+                Roles = roleIds.Select(r => new UserRoleAssignment { RoleId = r }).ToList(),
+            };
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            id = user.Id;
+        }
+        return (await LoginAsync(email), id);
+    }
+
+    public async Task<(HttpClient Client, string Email)> RegisterAsync(bool isHost)
+    {
+        var email = $"u-{Guid.NewGuid():N}@test.dev";
+        var reg = await CreateClient().PostAsJsonAsync("/api/auth/register", new RegisterRequest("Test User", email, Password, isHost));
+        reg.EnsureSuccessStatusCode();
+        return (await LoginAsync(email), email);
+    }
+
+    private const string Password = "Password123!";
+
+    private async Task<HttpClient> LoginAsync(string email)
+    {
+        var login = await CreateClient().PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password));
         login.EnsureSuccessStatusCode();
         var auth = (await login.Content.ReadFromJsonAsync<AuthResponse>(Json))!;
         var client = CreateClient();

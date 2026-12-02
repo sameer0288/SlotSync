@@ -5,6 +5,7 @@ import { api, errorMessage } from '../api/client'
 import { useBookSlot } from '../api/hooks'
 import type { DayAvailability, ResourceDetail } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { P } from '../lib/permissions'
 import { DayTimeline } from '../components/DayTimeline'
 import { Badge, Button, Card, ErrorState, Input, Loading, Select, SpaceImage } from '../components/ui'
 import { duration as fmtDuration, money, time, todayIn } from '../lib/format'
@@ -14,7 +15,7 @@ const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 export default function SpaceDetail() {
   const id = Number(useParams().id)
   const [params] = useSearchParams()
-  const { user } = useAuth()
+  const { user, can } = useAuth()
   const [date, setDate] = useState(params.get('date') ?? todayIn('Asia/Kolkata', 1))
   const [minutes, setMinutes] = useState(60)
   const [attendees, setAttendees] = useState(1)
@@ -46,7 +47,7 @@ export default function SpaceDetail() {
   const s = space.data
   const p = s.policy
   const durations = [30, 45, 60, 90, 120, 180, 240, 360, 480].filter((m) => m >= p.minDurationMinutes && m <= p.maxDurationMinutes)
-  const canManage = user && (user.role === 'Admin' || user.id === s.hostId)
+  const canManage = can(P.WorkspaceAdmin) || (can(P.WorkspaceHost) && user?.id === s.hostId)
 
   return (
     <div className="mx-auto max-w-6xl">

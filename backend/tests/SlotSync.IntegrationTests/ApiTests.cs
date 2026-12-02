@@ -23,8 +23,9 @@ public class ApiTests(SlotSyncFactory factory) : IClassFixture<SlotSyncFactory>
     public async Task Register_then_login_returns_a_jwt_and_me_works()
     {
         var client = await factory.ClientAsAsync(UserRole.Member);
-        var me = await client.GetFromJsonAsync<UserDto>("/api/auth/me", Json);
-        Assert.Equal(UserRole.Member, me!.Role);
+        var me = await client.GetFromJsonAsync<MeDto>("/api/auth/me", Json);
+        Assert.Equal(["Member"], me!.Roles);
+        Assert.Equal(["workspace.book"], me.Permissions);
     }
 
     [Fact]

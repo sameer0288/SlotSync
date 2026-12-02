@@ -14,7 +14,8 @@ ASP.NET Core (.NET 10) · EF Core · SQL Server · JWT · React 19 + TypeScript 
 - **Calendar:** day and week views with booked, held and buffer blocks
 - **Hosts:** buildings, spaces CRUD, pricing, booking rules, opening hours, reservations
 - **Analytics:** revenue, utilization, cancellation rate, bookings per day, peak hours, top spaces, by city
-- **Admin:** users and roles, enable/disable, audit log
+- **Access control:** 12 built-in roles + custom roles, 45 permissions, enforced per endpoint on the backend; menu built from the user's permissions; users can't grant what they don't hold; disabling a user locks them out immediately
+- **Admin:** users (multi-role), roles & permissions, enable/disable, audit log
 - **Calendar sync (simulated):** outbox pattern + background worker with retries, backoff and timeouts, plus a webhook endpoint
 - **Ops:** structured logs with correlation ids, ProblemDetails errors, rate limiting, `/health`, Swagger, Docker, CI
 
@@ -45,8 +46,9 @@ On Windows with Podman, `localhost` may try IPv4 first and time out. That's why 
 | Role | Email | Password |
 |---|---|---|
 | Member | member@slotsync.dev | `Password123!` |
-| Host | host@slotsync.dev | `Password123!` |
-| Admin | admin@slotsync.dev | `Password123!` |
+| Workspace Host | host@slotsync.dev | `Password123!` |
+| Super Admin | admin@slotsync.dev | `Password123!` |
+| Org Admin, Warehouse / Inventory / Purchase / Sales / Finance / Transport Manager, Staff, Driver | orgadmin@, warehouse@, inventory@, purchase@, sales@, finance@, transport@, staff@, driver@ (all `@slotsync.dev`) | `Password123!` |
 
 ### Run everything in containers
 ```powershell
@@ -63,8 +65,8 @@ Then open http://localhost:8080 (web) and http://localhost:5000/swagger (API, bo
 ```powershell
 cd backend; dotnet test
 ```
-- 42 unit tests: overlap and buffer rules, pricing, refunds, validation, slot math, state machine, document numbering, transaction rollback, and services (EF Core on SQLite + Moq gateway)
-- 15 integration tests: the real API in memory via `WebApplicationFactory` (auth, authorization, CRUD, booking, 409 conflicts, the concurrency race, availability, webhook, Swagger hidden outside Development)
+- 46 unit tests: overlap and buffer rules, pricing, refunds, validation, slot math, state machine, document numbering, transaction rollback, RBAC sync and legacy-role mapping, and services (EF Core on SQLite + Moq gateway)
+- 24 integration tests: the real API in memory via `WebApplicationFactory` (auth, authorization, CRUD, booking, 409 conflicts, the concurrency race, availability, webhook, Swagger hidden outside Development, and RBAC: 403s, disabled user → 401, privilege-escalation guard, custom roles)
 
 ## Docs
 - [Architecture, double-booking strategy, security](docs/ARCHITECTURE.md)

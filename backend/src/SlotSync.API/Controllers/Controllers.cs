@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using SlotSync.API.Infrastructure;
+using SlotSync.Application.Access;
 using SlotSync.Application.Analytics;
 using SlotSync.Application.Auth;
 using SlotSync.Application.Availability;
@@ -14,6 +15,7 @@ using SlotSync.Application.Common;
 using SlotSync.Application.Payments;
 using SlotSync.Application.Resources;
 using SlotSync.Application.Users;
+using SlotSync.Domain.Access;
 using SlotSync.Infrastructure.Integrations;
 
 namespace SlotSync.API.Controllers;
@@ -33,7 +35,7 @@ public class AuthController(AuthService auth) : ControllerBase
 
     // JWTs are stateless, so "logout" = the client deletes its token. Tokens are short-lived (2h) to limit exposure.
     [Authorize, HttpGet("me"), DisableRateLimiting]
-    public Task<UserDto> Me(CancellationToken ct) => auth.MeAsync(ct);
+    public Task<MeDto> Me(CancellationToken ct) => auth.MeAsync(ct);
 }
 
 [ApiController, Route("api")]
@@ -48,14 +50,14 @@ public class CatalogController(CatalogService catalog) : ControllerBase
     [HttpGet("locations")]
     public Task<List<LocationDto>> Locations([FromQuery] int? cityId, CancellationToken ct) => catalog.LocationsAsync(cityId, false, ct);
 
-    [Authorize(Policy = Policies.HostOrAdmin), HttpGet("locations/mine")]
+    [RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin), HttpGet("locations/mine")]
     public Task<List<LocationDto>> MyLocations(CancellationToken ct) => catalog.LocationsAsync(null, true, ct);
 
-    [Authorize(Policy = Policies.HostOrAdmin), HttpPost("locations")]
+    [RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin), HttpPost("locations")]
     public async Task<ActionResult<LocationDto>> CreateLocation(SaveLocationRequest request, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, await catalog.CreateLocationAsync(request, ct));
 
-    [Authorize(Policy = Policies.HostOrAdmin), HttpPut("locations/{id:int}")]
+    [RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin), HttpPut("locations/{id:int}")]
     public Task<LocationDto> UpdateLocation(int id, SaveLocationRequest request, CancellationToken ct) =>
         catalog.UpdateLocationAsync(id, request, ct);
 }
@@ -68,7 +70,7 @@ public class ResourcesController(ResourceService resources) : ControllerBase
     public Task<PagedResult<ResourceListItemDto>> Search([FromQuery] ResourceQuery query, CancellationToken ct) =>
         resources.SearchAsync(query with { Mine = false }, ct);
 
-    [Authorize(Policy = Policies.HostOrAdmin), HttpGet("mine")]
+    [RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin), HttpGet("mine")]
     public Task<PagedResult<ResourceListItemDto>> Mine([FromQuery] ResourceQuery query, CancellationToken ct) =>
         resources.SearchAsync(query with { Mine = true }, ct);
 
@@ -79,17 +81,17 @@ public class ResourcesController(ResourceService resources) : ControllerBase
     public Task<List<BusyBlockDto>> Schedule(int id, [FromQuery] DateTime fromUtc, [FromQuery] DateTime toUtc, CancellationToken ct) =>
         resources.ScheduleAsync(id, fromUtc, toUtc, ct);
 
-    [Authorize(Policy = Policies.HostOrAdmin), HttpPost]
+    [RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin), HttpPost]
     public async Task<ActionResult<ResourceDetailDto>> Create(SaveResourceRequest request, CancellationToken ct)
     {
         var created = await resources.CreateAsync(request, ct);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created); // 201 + Location header
     }
 
-    [Authorize(Policy = Policies.HostOrAdmin), HttpPut("{id:int}")]
+    [RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin), HttpPut("{id:int}")]
     public Task<ResourceDetailDto> Update(int id, SaveResourceRequest request, CancellationToken ct) => resources.UpdateAsync(id, request, ct);
 
-    [Authorize(Policy = Policies.HostOrAdmin), HttpDelete("{id:int}")]
+    [RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin), HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         await resources.DeactivateAsync(id, ct);
@@ -114,7 +116,7 @@ public class AvailabilityController(AvailabilityService availability) : Controll
 [ApiController, Route("api/bookings"), Authorize]
 public class BookingsController(BookingService bookings, PaymentService payments) : ControllerBase
 {
-    [Authorize(Policy = Policies.HostOrAdmin), HttpGet]
+    [RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin), HttpGet]
     public Task<PagedResult<BookingDto>> List([FromQuery] BookingQuery query, CancellationToken ct) => bookings.ListAsync(query, ct);
 
     [HttpGet("my")]
@@ -149,7 +151,7 @@ public class BookingsController(BookingService bookings, PaymentService payments
     public Task<List<PaymentDto>> Payments(Guid id, CancellationToken ct) => payments.ForBookingAsync(id, ct);
 }
 
-[ApiController, Route("api/analytics"), Authorize(Policy = Policies.HostOrAdmin)]
+[ApiController, Route("api/analytics"), RequirePermission(Permissions.WorkspaceHost, Permissions.WorkspaceAdmin)]
 public class AnalyticsController(AnalyticsService analytics) : ControllerBase
 {
     [HttpGet("overview")]
@@ -169,18 +171,51 @@ public class AnalyticsController(AnalyticsService analytics) : ControllerBase
     public Task<List<CityStatsDto>> Cities([FromQuery] AnalyticsRange range, CancellationToken ct) => analytics.ByCityAsync(range, ct);
 }
 
-[ApiController, Route("api/users"), Authorize(Policy = Policies.Admin)]
+[ApiController, Route("api/users"), RequirePermission(Permissions.UsersManage)]
 public class UsersController(UserService users) : ControllerBase
 {
     [HttpGet]
     public Task<PagedResult<UserDto>> List([FromQuery] UserQuery query, CancellationToken ct) => users.ListAsync(query, ct);
 
-    [HttpPut("{id:guid}")]
-    public Task<UserDto> Update(Guid id, UpdateUserRequest request, CancellationToken ct) => users.UpdateAsync(id, request, ct);
+    // Separate endpoints so each change is audited and guarded on its own.
+    [HttpPut("{id:guid}/status")]
+    public Task<UserDto> SetStatus(Guid id, SetUserStatusRequest request, CancellationToken ct) => users.SetStatusAsync(id, request, ct);
 
-    [HttpGet("/api/audit-logs")]
-    public Task<PagedResult<AuditLogDto>> AuditLogs([FromQuery] int page = 1, [FromQuery] int pageSize = 30, CancellationToken ct = default) =>
+    [HttpPut("{id:guid}/roles")]
+    public Task<UserDto> SetRoles(Guid id, SetUserRolesRequest request, CancellationToken ct) => users.SetRolesAsync(id, request, ct);
+}
+
+[ApiController, Route("api/audit-logs"), RequirePermission(Permissions.AuditView)]
+public class AuditLogsController(UserService users) : ControllerBase
+{
+    [HttpGet]
+    public Task<PagedResult<AuditLogDto>> List([FromQuery] int page = 1, [FromQuery] int pageSize = 30, CancellationToken ct = default) =>
         users.AuditLogsAsync(page, pageSize, ct);
+}
+
+[ApiController, Route("api")]
+public class RolesController(RoleService roles) : ControllerBase
+{
+    // Readable by anyone who manages users (needed to pick roles) or roles.
+    [HttpGet("roles"), RequirePermission(Permissions.RolesManage, Permissions.UsersManage)]
+    public Task<List<RoleDto>> List(CancellationToken ct) => roles.ListAsync(ct);
+
+    [HttpGet("permissions"), RequirePermission(Permissions.RolesManage, Permissions.UsersManage)]
+    public Task<List<PermissionDto>> ListPermissions(CancellationToken ct) => roles.PermissionsAsync(ct);
+
+    [HttpPost("roles"), RequirePermission(Permissions.RolesManage)]
+    public async Task<ActionResult<RoleDto>> Create(SaveRoleRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await roles.CreateAsync(request, ct));
+
+    [HttpPut("roles/{id:int}"), RequirePermission(Permissions.RolesManage)]
+    public Task<RoleDto> Update(int id, SaveRoleRequest request, CancellationToken ct) => roles.UpdateAsync(id, request, ct);
+
+    [HttpDelete("roles/{id:int}"), RequirePermission(Permissions.RolesManage)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        await roles.DeleteAsync(id, ct);
+        return NoContent();
+    }
 }
 
 public record CalendarWebhook(string ExternalEventId, string EventType);

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -35,7 +36,7 @@ var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOp
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
-        o.MapInboundClaims = false; // keep claim names as written ("sub", "role") instead of long XML URIs
+        o.MapInboundClaims = false; // keep claim names as written ("sub", "name") instead of long XML URIs
         o.TokenValidationParameters = new TokenValidationParameters
         {
             ValidIssuer = jwt.Issuer,
@@ -47,12 +48,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = "name",
-            RoleClaimType = "role",
         };
     });
-builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(Policies.HostOrAdmin, p => p.RequireRole("Host", "Admin"))
-    .AddPolicy(Policies.Admin, p => p.RequireRole("Admin"));
+// ---------- Authorization: permission-based. [RequirePermission("x.y")] -> policy built on demand ----------
+builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+builder.Services.AddSingleton<IAuthorizationHandler, PermissionHandler>();
 
 // ---------- CORS: only our frontend origins may call the API from a browser ----------
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
@@ -96,10 +97,15 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (db.Database.IsSqlServer()) await db.Database.MigrateAsync();
     else await db.Database.EnsureCreatedAsync();
+    await RbacSeeder.SyncAsync(db); // permissions + built-in roles always match the code
     // Demo users share a public password, so seeding is refused in Production even if misconfigured.
     if (app.Configuration.GetValue("Database:Seed", false) && !app.Environment.IsProduction())
+    {
         await DataSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
             TimeProvider.System.GetUtcNow().UtcDateTime, app.Logger);
+        await RbacSeeder.SyncAsync(db); // give freshly seeded users their roles
+        await DataSeeder.EnsureRoleUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher>(), TimeProvider.System.GetUtcNow().UtcDateTime);
+    }
 }
 
 // ---------- Middleware pipeline: order matters, each request flows top to bottom ----------
@@ -118,7 +124,8 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Swagger:Enabl
 
 app.UseCors();
 app.UseAuthentication();                      // 3. who are you? (reads JWT -> HttpContext.User)
-app.UseAuthorization();                       // 4. are you allowed? ([Authorize] attributes)
+app.UseMiddleware<AccessMiddleware>();        // 4. what may you do? (roles + permissions from the DB, 401 if disabled)
+app.UseAuthorization();                       // 5. are you allowed? ([RequirePermission] / [Authorize])
 app.UseRateLimiter();
 
 app.MapControllers();

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SlotSync.Application.Access;
 using SlotSync.Application.Analytics;
 using SlotSync.Application.Auth;
 using SlotSync.Application.Availability;
@@ -26,6 +27,9 @@ public static class DependencyInjection
         services.AddScoped<BookingService>();
         services.AddScoped<PaymentService>();
         services.AddScoped<AnalyticsService>();
+        services.AddScoped<AccessService>();
+        services.AddScoped<RoleService>();
+        services.AddMemoryCache();
         services.AddSingleton(TimeProvider.System); // tests swap this for a fake clock
         return services;
     }

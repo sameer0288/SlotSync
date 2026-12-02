@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api, errorMessage, isConflict } from './client'
-import type { Booking, Category, City } from './types'
+import type { Booking, Category, City, RoleInfo } from './types'
 import { useAuth } from '../auth/AuthContext'
 import { useToast } from '../components/Toast'
 
@@ -11,6 +11,9 @@ export const useCities = () =>
 
 export const useCategories = () =>
   useQuery({ queryKey: ['categories'], queryFn: async () => (await api.get<Category[]>('/categories')).data, staleTime: 600_000 })
+
+export const useRoles = () =>
+  useQuery({ queryKey: ['roles'], queryFn: async () => (await api.get<RoleInfo[]>('/roles')).data, staleTime: 60_000 })
 
 // Reserve a slot: creates a Pending booking (15-minute hold) and goes to checkout.
 export function useBookSlot() {

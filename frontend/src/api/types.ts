@@ -1,13 +1,16 @@
 // Mirrors the C# DTOs in SlotSync.Application. Enums arrive as strings (JsonStringEnumConverter).
-export type Role = 'Member' | 'Host' | 'Admin'
 export type BookingStatus = 'Pending' | 'Confirmed' | 'Cancelled' | 'Completed'
 export type PaymentStatus = 'Pending' | 'Succeeded' | 'Failed' | 'Refunded'
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
 
 export interface Paged<T> { items: T[]; page: number; pageSize: number; totalCount: number; totalPages: number }
 
-export interface User { id: string; fullName: string; email: string; role: Role; isActive: boolean; createdAtUtc: string }
-export interface AuthResponse { accessToken: string; expiresAtUtc: string; user: User }
+export interface User { id: string; fullName: string; email: string; isActive: boolean; createdAtUtc: string; roles: string[] }
+// The signed-in user: roles plus the effective permission codes the menu and guards use.
+export interface Me extends User { permissions: string[] }
+export interface AuthResponse { accessToken: string; expiresAtUtc: string; user: Me }
+export interface Permission { code: string; module: string; description: string }
+export interface RoleInfo { id: number; name: string; description: string | null; isSystem: boolean; userCount: number; permissions: string[] }
 
 export interface City { id: number; name: string; country: string; timeZoneId: string; locationCount: number; spaceCount: number }
 export interface Category { id: number; name: string }

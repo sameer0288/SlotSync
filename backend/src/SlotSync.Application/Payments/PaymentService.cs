@@ -91,7 +91,7 @@ public class PaymentService(IAppDbContext db, ICurrentUser currentUser, TimeProv
     {
         var userId = currentUser.RequireId();
         var allowed = await db.Bookings.AnyAsync(b => b.Id == bookingId &&
-            (b.UserId == userId || currentUser.Role == UserRole.Admin || b.Resource.Location.HostId == userId), ct);
+            (b.UserId == userId || currentUser.ManagesAllSpaces() || b.Resource.Location.HostId == userId), ct);
         if (!allowed) throw new NotFoundException(nameof(Booking), bookingId);
         var list = await db.Payments.AsNoTracking().Where(p => p.BookingId == bookingId).OrderBy(p => p.CreatedAtUtc).ToListAsync(ct);
         return list.Select(ToDto).ToList();

@@ -93,7 +93,7 @@ public class BookingService(IAppDbContext db, ICurrentUser currentUser, TimeProv
     {
         var dto = await db.Bookings.AsNoTracking().Where(b => b.Id == id).Select(Projection).FirstOrDefaultAsync(ct)
                   ?? throw new NotFoundException(nameof(Booking), id);
-        if (dto.UserId != currentUser.UserId && !currentUser.IsAdmin())
+        if (dto.UserId != currentUser.UserId && !currentUser.ManagesAllSpaces())
         {
             var hostId = await db.Resources.Where(r => r.Id == dto.ResourceId).Select(r => r.Location.HostId).FirstAsync(ct);
             if (hostId != currentUser.UserId) throw new NotFoundException(nameof(Booking), id); // 404, not 403: don't leak existence
@@ -123,7 +123,7 @@ public class BookingService(IAppDbContext db, ICurrentUser currentUser, TimeProv
     {
         var userId = currentUser.RequireId();
         var query = db.Bookings.AsNoTracking();
-        if (!currentUser.IsAdmin()) query = query.Where(b => b.Resource.Location.HostId == userId);
+        if (!currentUser.ManagesAllSpaces()) query = query.Where(b => b.Resource.Location.HostId == userId);
         if (q.Status is not null) query = query.Where(b => b.Status == q.Status);
         if (q.ResourceId is not null) query = query.Where(b => b.ResourceId == q.ResourceId);
         if (q.FromUtc is not null) { var from = Clock.AsUtc(q.FromUtc.Value); query = query.Where(b => b.StartUtc >= from); }
@@ -185,7 +185,7 @@ public class BookingService(IAppDbContext db, ICurrentUser currentUser, TimeProv
                           .FirstOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException(nameof(Booking), id);
 
         var isOwner = booking.UserId == currentUser.UserId;
-        var isManager = currentUser.IsAdmin() || booking.Resource.Location.HostId == currentUser.UserId;
+        var isManager = currentUser.ManagesAllSpaces() || booking.Resource.Location.HostId == currentUser.UserId;
         if (!isOwner && !isManager) throw new NotFoundException(nameof(Booking), id);
         if (booking.Status is not (BookingStatus.Pending or BookingStatus.Confirmed) || booking.StartUtc <= now)
             throw new DomainException("Only upcoming bookings can be cancelled.");

@@ -53,7 +53,7 @@ public class ResourceService(IAppDbContext db, ICurrentUser currentUser, TimePro
         if (q.Mine)
         {
             var id = currentUser.RequireId();
-            if (!currentUser.IsAdmin()) query = query.Where(r => r.Location.HostId == id);
+            if (!currentUser.ManagesAllSpaces()) query = query.Where(r => r.Location.HostId == id);
         }
         else query = query.Where(r => r.IsActive && r.Location.IsActive);
 
@@ -92,7 +92,7 @@ public class ResourceService(IAppDbContext db, ICurrentUser currentUser, TimePro
                     .Select(a => new AvailabilityRuleDto(a.DayOfWeek, a.OpenTime, a.CloseTime)).ToList()))
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException(nameof(Resource), id);
 
-        var canManage = currentUser.IsAdmin() || dto.HostId == currentUser.UserId;
+        var canManage = currentUser.ManagesAllSpaces() || dto.HostId == currentUser.UserId;
         if (!dto.IsActive && !canManage) throw new NotFoundException(nameof(Resource), id);
         return dto;
     }
@@ -146,7 +146,7 @@ public class ResourceService(IAppDbContext db, ICurrentUser currentUser, TimePro
 
         var hostId = await db.Resources.Where(r => r.Id == id).Select(r => (Guid?)r.Location.HostId).FirstOrDefaultAsync(ct)
                      ?? throw new NotFoundException(nameof(Resource), id);
-        var details = currentUser.IsAdmin() || hostId == currentUser.UserId;
+        var details = currentUser.ManagesAllSpaces() || hostId == currentUser.UserId;
         var me = currentUser.UserId;
         var now = clock.UtcNow();
 

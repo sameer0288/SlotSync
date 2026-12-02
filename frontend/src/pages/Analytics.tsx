@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, errorMessage } from '../api/client'
 import type { CityStats, DayCount, HourCount, Overview, ResourceUtilization } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { P } from '../lib/permissions'
 import { BarChart, HourHeatStrip, Meter } from '../components/charts'
 import { Card, ErrorState, Loading, PageHeader, StatCard, Tabs } from '../components/ui'
 import { compactMoney, money } from '../lib/format'
@@ -10,7 +11,7 @@ import { compactMoney, money } from '../lib/format'
 type RangeKey = '7' | '30' | '90'
 
 export default function Analytics() {
-  const { user } = useAuth()
+  const { can } = useAuth()
   const [days, setDays] = useState<RangeKey>('30')
   // Tomorrow 00:00 UTC, fixed for the page's lifetime so query keys stay stable.
   const [to] = useState(() => {
@@ -34,7 +35,7 @@ export default function Analytics() {
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
         title="Analytics"
-        subtitle={user?.role === 'Admin' ? 'Whole platform' : 'Your buildings'}
+        subtitle={can(P.WorkspaceAdmin) ? 'Whole platform' : 'Your buildings'}
         actions={<Tabs value={days} onChange={setDays} options={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }]} />}
       />
       {overview.isError && <ErrorState message={errorMessage(overview.error)} onRetry={() => overview.refetch()} />}
