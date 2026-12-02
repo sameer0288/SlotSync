@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, errorMessage } from '../api/client'
@@ -22,7 +23,7 @@ export default function Dashboard() {
   const done = history.data?.items.filter((b) => b.status === 'Completed') ?? []
   const spent = done.reduce((s, b) => s + b.amountMinor, 0)
   const minutes = done.reduce((s, b) => s + b.durationMinutes, 0)
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date()))
+  const [hour] = useState(() => Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())))
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
   return (

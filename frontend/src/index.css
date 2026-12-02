@@ -1,11 +1,28 @@
 @import "tailwindcss";
 
+/* Design tokens. Operational green primary (reference dashboard), lilac secondary for comparison series. */
 @theme {
-  --color-brand-50: #eef6ff;
-  --color-brand-100: #d9eaff;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
+  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+
+  --color-brand-50: #ecfdf6;
+  --color-brand-100: #d1f7e8;
+  --color-brand-200: #a3ecd2;
+  --color-brand-500: #12a07f;
+  --color-brand-600: #0b8a6c;
+  --color-brand-700: #087058;
+  --color-brand-800: #075946;
+  --color-brand-900: #063f33;
+
+  --color-lilac-100: #efe9fd;
+  --color-lilac-300: #cbb8f7;
+  --color-lilac-500: #9b7be8;
+
+  --color-canvas: #f6f7f8;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-slate-50 text-slate-800 antialiased; }
+body { @apply bg-canvas text-slate-800 antialiased; }
+
+/* Diagonal hatch used for "secondary" series and buffers, as in the reference charts. */
+.hatch-lilac { background-image: repeating-linear-gradient(135deg, var(--color-lilac-300) 0 2px, transparent 2px 6px); }
+.hatch-brand { background-image: repeating-linear-gradient(135deg, var(--color-brand-500) 0 2px, transparent 2px 6px); }

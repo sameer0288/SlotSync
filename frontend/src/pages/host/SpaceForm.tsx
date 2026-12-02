@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../../api/client'
 import { useCategories } from '../../api/hooks'
-import type { AvailabilityRule, DayOfWeek, Location, ResourceDetail, SaveResource } from '../../api/types'
+import type { AvailabilityRule, Category, DayOfWeek, Location, ResourceDetail, SaveResource } from '../../api/types'
 import { useToast } from '../../components/Toast'
 import { Button, Card, ErrorState, Input, Loading, PageHeader, Select } from '../../components/ui'
 
@@ -15,32 +15,37 @@ const blank: SaveResource = {
   availabilityRules: week.slice(0, 5).map((d) => ({ dayOfWeek: d, openTime: '08:00', closeTime: '20:00' })),
 }
 
+function fromDetail({ policy, availabilityRules, ...r }: ResourceDetail): SaveResource {
+  return {
+    name: r.name, description: r.description, locationId: r.locationId, categoryId: r.categoryId, capacity: r.capacity,
+    hourlyRateMinor: r.hourlyRateMinor, amenities: r.amenities, imageUrl: r.imageUrl, isActive: r.isActive, policy,
+    availabilityRules: availabilityRules.map((a) => ({ ...a, openTime: a.openTime.slice(0, 5), closeTime: a.closeTime.slice(0, 5) })),
+  }
+}
+
+// Loads everything first, then mounts the editor with its initial values (no setState-in-effect syncing).
 export default function SpaceForm() {
   const { id } = useParams()
-  const navigate = useNavigate()
-  const qc = useQueryClient()
-  const toast = useToast()
   const categories = useCategories()
   const locations = useQuery({ queryKey: ['locations', 'mine'], queryFn: async () => (await api.get<Location[]>('/locations/mine')).data })
   const existing = useQuery({ queryKey: ['resource', Number(id)], queryFn: async () => (await api.get<ResourceDetail>(`/resources/${id}`)).data, enabled: !!id })
-  const [form, setForm] = useState<SaveResource>(blank)
 
-  useEffect(() => {
-    if (existing.data) {
-      const { policy, availabilityRules, ...r } = existing.data
-      setForm({
-        name: r.name, description: r.description, locationId: r.locationId, categoryId: r.categoryId, capacity: r.capacity,
-        hourlyRateMinor: r.hourlyRateMinor, amenities: r.amenities, imageUrl: r.imageUrl, isActive: r.isActive, policy,
-        availabilityRules: availabilityRules.map((a) => ({ ...a, openTime: a.openTime.slice(0, 5), closeTime: a.closeTime.slice(0, 5) })),
-      })
-    }
-  }, [existing.data])
+  const failed = existing.error ?? locations.error ?? categories.error
+  if (failed) return <ErrorState message={errorMessage(failed)} />
+  if ((id && !existing.data) || !locations.data || !categories.data) return <Loading />
+  if (locations.data.length === 0) return <ErrorState message="Add a building before listing a space." />
 
-  useEffect(() => {
-    // Pre-select the first building/category for a new space.
-    if (!id && locations.data?.[0] && categories.data?.[0])
-      setForm((f) => ({ ...f, locationId: f.locationId || locations.data[0].id, categoryId: f.categoryId || categories.data[0].id }))
-  }, [id, locations.data, categories.data])
+  const initial = existing.data
+    ? fromDetail(existing.data)
+    : { ...blank, locationId: locations.data[0].id, categoryId: categories.data[0]?.id ?? 0 }
+  return <Editor key={id ?? 'new'} id={id} initial={initial} locations={locations.data} categories={categories.data} />
+}
+
+function Editor({ id, initial, locations, categories }: { id?: string; initial: SaveResource; locations: Location[]; categories: Category[] }) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [form, setForm] = useState<SaveResource>(initial)
 
   const save = useMutation({
     mutationFn: async () => {
@@ -56,10 +61,6 @@ export default function SpaceForm() {
     onError: (e) => toast(errorMessage(e), 'error'),
   })
 
-  if (id && existing.isPending) return <Loading />
-  if (existing.isError) return <ErrorState message={errorMessage(existing.error)} />
-  if (locations.data?.length === 0) return <ErrorState message="Add a building before listing a space." />
-
   const p = form.policy
   const setPolicy = (k: keyof typeof p, v: number) => setForm({ ...form, policy: { ...p, [k]: v } })
   const ruleFor = (d: DayOfWeek) => form.availabilityRules.find((r) => r.dayOfWeek === d)
@@ -73,10 +74,10 @@ export default function SpaceForm() {
         <Card className="grid gap-4 p-5 sm:grid-cols-2">
           <Input label="Name" required minLength={2} maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="sm:col-span-2" />
           <Select label="Building" value={form.locationId} onChange={(e) => setForm({ ...form, locationId: Number(e.target.value) })}>
-            {locations.data?.map((l) => <option key={l.id} value={l.id}>{l.name} — {l.cityName}</option>)}
+            {locations.map((l) => <option key={l.id} value={l.id}>{l.name} — {l.cityName}</option>)}
           </Select>
           <Select label="Type" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: Number(e.target.value) })}>
-            {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
           <Input label="Capacity (people)" type="number" min={1} max={500} required value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} />
           <Input label="Hourly rate (₹)" type="number" min={0} step={50} required value={form.hourlyRateMinor / 100} onChange={(e) => setForm({ ...form, hourlyRateMinor: Math.round(Number(e.target.value) * 100) })} />

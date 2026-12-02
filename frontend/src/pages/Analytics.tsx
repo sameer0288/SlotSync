@@ -12,9 +12,13 @@ type RangeKey = '7' | '30' | '90'
 export default function Analytics() {
   const { user } = useAuth()
   const [days, setDays] = useState<RangeKey>('30')
-  const to = new Date()
-  to.setUTCHours(0, 0, 0, 0)
-  to.setUTCDate(to.getUTCDate() + 1)
+  // Tomorrow 00:00 UTC, fixed for the page's lifetime so query keys stay stable.
+  const [to] = useState(() => {
+    const d = new Date()
+    d.setUTCHours(0, 0, 0, 0)
+    d.setUTCDate(d.getUTCDate() + 1)
+    return d
+  })
   const params = { fromUtc: new Date(to.getTime() - Number(days) * 86_400_000).toISOString(), toUtc: to.toISOString() }
   const get = <T,>(path: string) => ({ queryKey: ['analytics', path, days], queryFn: async () => (await api.get<T>(`/analytics/${path}`, { params })).data })
 

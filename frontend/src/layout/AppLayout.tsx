@@ -1,83 +1,106 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import {
+  BarChart3, Building2, CalendarDays, CalendarRange, ClipboardList, Compass, DoorOpen, LayoutGrid,
+  ListChecks, LogOut, Menu, ScrollText, Search, SearchCheck, Users, X, type LucideIcon,
+} from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import type { Role } from '../api/types'
 
-interface NavItem { to: string; label: string; roles?: Role[]; auth?: boolean }
+// Navigation is data: later milestones add the Inventory / Inbound / Outbound / Finance sections here.
+// shortcut: visibility by role; switches to permission codes from /api/auth/me in Milestone 2.
+interface NavItem { to: string; label: string; icon: LucideIcon; roles?: Role[]; auth?: boolean; end?: boolean }
 const sections: { title: string; items: NavItem[] }[] = [
   {
-    title: 'Book',
+    title: 'Dashboard',
     items: [
-      { to: '/', label: 'Explore' },
-      { to: '/search', label: 'Find a slot' },
-      { to: '/spaces', label: 'All spaces' },
-      { to: '/calendar', label: 'Calendar' },
+      { to: '/dashboard', label: 'Overview', icon: LayoutGrid, auth: true },
+      { to: '/analytics', label: 'Analytics', icon: BarChart3, roles: ['Host', 'Admin'] },
     ],
   },
   {
-    title: 'You',
+    title: 'Workspace',
     items: [
-      { to: '/dashboard', label: 'Dashboard', auth: true },
-      { to: '/bookings', label: 'My bookings', auth: true },
+      { to: '/', label: 'Explore', icon: Compass, end: true },
+      { to: '/search', label: 'Find a slot', icon: SearchCheck },
+      { to: '/spaces', label: 'All spaces', icon: DoorOpen },
+      { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+      { to: '/bookings', label: 'My bookings', icon: CalendarRange, auth: true },
     ],
   },
   {
-    title: 'Host',
+    title: 'Hosting',
     items: [
-      { to: '/host/spaces', label: 'My spaces', roles: ['Host', 'Admin'] },
-      { to: '/host/locations', label: 'Buildings', roles: ['Host', 'Admin'] },
-      { to: '/host/bookings', label: 'Reservations', roles: ['Host', 'Admin'] },
-      { to: '/analytics', label: 'Analytics', roles: ['Host', 'Admin'] },
+      { to: '/host/spaces', label: 'My spaces', icon: ListChecks, roles: ['Host', 'Admin'] },
+      { to: '/host/locations', label: 'Buildings', icon: Building2, roles: ['Host', 'Admin'] },
+      { to: '/host/bookings', label: 'Reservations', icon: ClipboardList, roles: ['Host', 'Admin'] },
     ],
   },
   {
-    title: 'Admin',
+    title: 'Administration',
     items: [
-      { to: '/admin/users', label: 'Users', roles: ['Admin'] },
-      { to: '/admin/audit', label: 'Audit log', roles: ['Admin'] },
+      { to: '/admin/users', label: 'Users', icon: Users, roles: ['Admin'] },
+      { to: '/admin/audit', label: 'Audit logs', icon: ScrollText, roles: ['Admin'] },
     ],
   },
 ]
+
+function Logo() {
+  return (
+    <Link to="/" className="flex h-16 items-center gap-2.5 px-5">
+      <span className="grid size-8 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white">S</span>
+      <span className="text-[17px] font-semibold tracking-tight text-slate-900">slotsync</span>
+    </Link>
+  )
+}
 
 export default function AppLayout() {
   const [open, setOpen] = useState(false)
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const visible = sections
     .map((s) => ({ ...s, items: s.items.filter((i) => (!i.auth || user) && (!i.roles || (user && i.roles.includes(user.role)))) }))
     .filter((s) => s.items.length > 0)
 
   const nav = (
-    <nav className="flex flex-col gap-5 p-3" aria-label="Main">
+    <nav className="flex flex-col gap-4 px-3 pb-6" aria-label="Main">
       {visible.map((s) => (
         <div key={s.title}>
-          <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.title}</p>
-          {s.items.map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              end={n.to === '/'}
-              onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`
-              }
-            >
-              {n.label}
-            </NavLink>
-          ))}
+          <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.title}</p>
+          <div className="space-y-0.5">
+            {s.items.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-sm transition-colors ${
+                    isActive
+                      ? 'border-slate-200 bg-white font-medium text-slate-900 shadow-sm'
+                      : 'border-transparent text-slate-600 hover:bg-white/70 hover:text-slate-900'
+                  }`
+                }
+              >
+                <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                {label}
+              </NavLink>
+            ))}
+          </div>
+          <div className="mx-2 mt-3 border-t border-slate-200/70" />
         </div>
       ))}
+      {user && (
+        <button
+          onClick={() => { logout(); navigate('/') }}
+          className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-slate-600 hover:bg-white/70 hover:text-slate-900"
+        >
+          <LogOut className="size-4" strokeWidth={1.75} aria-hidden /> Sign out
+        </button>
+      )}
     </nav>
-  )
-
-  const logo = (
-    <Link to="/" className="flex h-16 items-center gap-2 px-5" onClick={() => setOpen(false)}>
-      <span className="grid size-8 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white">S</span>
-      <span className="text-lg font-semibold tracking-tight text-slate-900">SlotSync</span>
-    </Link>
   )
 
   const initials = user?.fullName.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
@@ -85,35 +108,51 @@ export default function AppLayout() {
   return (
     <div className="flex min-h-full">
       {/* Desktop sidebar (≥1024px) */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-slate-200 bg-white lg:block">
-        {logo}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-slate-200 bg-slate-50 lg:block">
+        <Logo />
         {nav}
       </aside>
 
-      {/* Mobile drawer */}
+      {/* Mobile / tablet drawer */}
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-white shadow-xl">
-            {logo}
+          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-slate-50 shadow-xl">
+            <div className="flex items-center justify-between pr-3">
+              <Logo />
+              <button onClick={() => setOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-200" aria-label="Close menu">
+                <X className="size-5" />
+              </button>
+            </div>
             {nav}
           </aside>
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/85 px-4 backdrop-blur sm:px-6">
-          <button
-            type="button"
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-            onClick={() => setOpen(true)}
-            aria-label="Open menu"
-          >
-            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6">
+          <button type="button" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+            <Menu className="size-5" />
           </button>
-          <span className="font-semibold text-slate-900 lg:hidden">SlotSync</span>
+          <form
+            role="search"
+            className="relative hidden w-full max-w-xs sm:block"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const q = new FormData(e.currentTarget).get('q')
+              navigate(`/spaces?search=${encodeURIComponent(String(q ?? ''))}`)
+            }}
+          >
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <input
+              key={location.pathname}
+              name="q"
+              type="search"
+              placeholder="Search spaces…"
+              aria-label="Search spaces"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-600 focus:bg-white"
+            />
+          </form>
 
           <div className="ml-auto flex items-center gap-3">
             {user ? (
@@ -122,15 +161,7 @@ export default function AppLayout() {
                   <p className="text-sm font-medium text-slate-900">{user.fullName}</p>
                   <p className="text-xs text-slate-500">{user.role}</p>
                 </div>
-                <span className="grid size-9 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700" aria-hidden>
-                  {initials}
-                </span>
-                <button
-                  onClick={() => { logout(); navigate('/') }}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
-                >
-                  Sign out
-                </button>
+                <span className="grid size-9 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800" aria-hidden>{initials}</span>
               </>
             ) : (
               <>

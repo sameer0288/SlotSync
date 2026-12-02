@@ -188,6 +188,14 @@ public class ApiTests(SlotSyncFactory factory) : IClassFixture<SlotSyncFactory>
         Assert.Equal(HttpStatusCode.Accepted, ok.StatusCode);
     }
 
+    [Fact] // Tests run as "Testing": API docs must not be published outside Development unless opted in.
+    public async Task Swagger_is_not_exposed_outside_development()
+    {
+        var c = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/swagger/index.html")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/openapi/v1.json")).StatusCode);
+    }
+
     // ---------------- helpers ----------------
 
     private static DateOnly Tomorrow => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Ist)).AddDays(1);

@@ -20,14 +20,18 @@ services:
       sqlserver:
         condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      # Production refuses demo seeding; use APP_ENVIRONMENT=Demo for a local demo stack.
+      ASPNETCORE_ENVIRONMENT: ${APP_ENVIRONMENT:-Production}
       # Double underscore = nested config key: ConnectionStrings__Default -> ConnectionStrings:Default
       ConnectionStrings__Default: "Server=sqlserver,1433;Database=SlotSync;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
       Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env (32+ characters)}
       Calendar__WebhookSecret: ${CALENDAR_WEBHOOK_SECRET:-}
-      Database__Seed: ${SEED_DEMO_DATA:-true}
+      Database__Seed: ${SEED_DEMO_DATA:-false}
+      Swagger__Enabled: ${ENABLE_SWAGGER:-false}
+      ForwardedHeaders__Enabled: "true" # requests arrive through nginx (web)
     ports:
-      - "5000:8080"
+      # Loopback only: the public entry point is nginx, so X-Forwarded-For can't be spoofed from outside.
+      - "127.0.0.1:5000:8080"
 
   web:
     build: ./frontend

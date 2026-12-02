@@ -19,8 +19,17 @@ public interface IAppDbContext
     DbSet<Payment> Payments { get; }
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<CalendarSyncJob> CalendarSyncJobs { get; }
+    DbSet<DocumentSequence> DocumentSequences { get; }
     ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Runs <paramref name="work"/> in one database transaction: everything commits or nothing does.
+    /// Goes through EF's execution strategy, so a transient failure (e.g. a dropped connection) retries the
+    /// WHOLE unit from the start with a clean change tracker. <paramref name="work"/> must therefore be safe
+    /// to re-run: no external calls (payments, emails) inside it.
+    /// </summary>
+    Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct);
 }
 
 // Who is calling? Implemented in the API layer from the JWT claims.

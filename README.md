@@ -55,14 +55,16 @@ copy .env.example .env
 ```powershell
 docker compose up --build
 ```
-Then open http://localhost:8080 (web) and http://localhost:5000/swagger (API).
+Then open http://localhost:8080 (web) and http://localhost:5000/swagger (API, bound to this machine only).
+
+`.env.example` starts a **demo** stack (`APP_ENVIRONMENT=Demo`, seed data, Swagger on). For a real deployment set `APP_ENVIRONMENT=Production`: the API then refuses to seed demo users and hides Swagger unless `ENABLE_SWAGGER=true`.
 
 ## Tests
 ```powershell
 cd backend; dotnet test
 ```
-- 36 unit tests: overlap and buffer rules, pricing, refunds, validation, slot math, and services (EF Core on SQLite + Moq gateway)
-- 14 integration tests: the real API in memory via `WebApplicationFactory` (auth, authorization, CRUD, booking, 409 conflicts, the concurrency race, availability, webhook)
+- 42 unit tests: overlap and buffer rules, pricing, refunds, validation, slot math, state machine, document numbering, transaction rollback, and services (EF Core on SQLite + Moq gateway)
+- 15 integration tests: the real API in memory via `WebApplicationFactory` (auth, authorization, CRUD, booking, 409 conflicts, the concurrency race, availability, webhook, Swagger hidden outside Development)
 
 ## Docs
 - [Architecture, double-booking strategy, security](docs/ARCHITECTURE.md)

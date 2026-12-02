@@ -172,8 +172,8 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
 }
 
 const categoryStyle: Record<string, string> = {
-  'Meeting Room': 'from-sky-500 to-blue-700',
-  'Conference Room': 'from-indigo-500 to-violet-700',
+  'Meeting Room': 'from-brand-500 to-brand-800',
+  'Conference Room': 'from-teal-500 to-cyan-800',
   'Hot Desk': 'from-emerald-500 to-teal-700',
   'Private Cabin': 'from-amber-500 to-orange-700',
   'Phone Booth': 'from-rose-500 to-pink-700',

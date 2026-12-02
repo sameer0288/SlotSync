@@ -138,6 +138,14 @@ public class AuditLog
     public DateTime CreatedAtUtc { get; set; }
 }
 
+// One counter per document prefix and year: PO-2026-000042. Incremented inside the caller's transaction.
+public class DocumentSequence
+{
+    public string Prefix { get; set; } = "";
+    public int Year { get; set; }
+    public int NextValue { get; set; } = 1;
+}
+
 // Outbox row: written in the same transaction as the booking, processed later by a worker.
 public class CalendarSyncJob
 {

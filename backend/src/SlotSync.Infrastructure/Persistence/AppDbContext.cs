@@ -18,6 +18,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<CalendarSyncJob> CalendarSyncJobs => Set<CalendarSyncJob>();
+    public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
+
+    public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)
+    {
+        var attempt = 0;
+        return Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            if (attempt++ > 0) ChangeTracker.Clear(); // a retry must not see entities from the failed attempt
+            await using var tx = await Database.BeginTransactionAsync(token);
+            var result = await work(token);
+            await SaveChangesAsync(token);
+            await tx.CommitAsync(token); // disposing without commit = rollback
+            return result;
+        }, ct);
+    }
 
     protected override void OnModelCreating(ModelBuilder b) =>
         b.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -158,6 +173,15 @@ internal class AuditLogConfig : IEntityTypeConfiguration<AuditLog>
         e.Property(x => x.EntityId).HasMaxLength(64);
         e.Property(x => x.Details).HasMaxLength(1000);
         e.HasIndex(x => x.CreatedAtUtc);
+    }
+}
+
+internal class DocumentSequenceConfig : IEntityTypeConfiguration<DocumentSequence>
+{
+    public void Configure(EntityTypeBuilder<DocumentSequence> e)
+    {
+        e.HasKey(x => new { x.Prefix, x.Year });
+        e.Property(x => x.Prefix).HasMaxLength(10);
     }
 }
 

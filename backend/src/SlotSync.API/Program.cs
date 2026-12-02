@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using SlotSync.API.Infrastructure;
@@ -71,6 +72,21 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = writeLimit, Window = TimeSpan.FromMinutes(1) }));
 });
 
+// ---------- Reverse proxy: trust X-Forwarded-For only when we really sit behind one (nginx in Docker) ----------
+// Without this, every request in Docker looks like it comes from nginx, so per-IP rate limits become global.
+var behindProxy = builder.Configuration.GetValue("ForwardedHeaders:Enabled", false);
+if (behindProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.ForwardLimit = 1; // only the nearest proxy's header is trusted
+        // The nginx container's IP isn't known in advance; the API port must only be reachable through nginx.
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+    });
+}
+
 var app = builder.Build();
 
 // ---------- Database: migrate + seed on startup (dev/demo convenience) ----------
@@ -80,19 +96,25 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (db.Database.IsSqlServer()) await db.Database.MigrateAsync();
     else await db.Database.EnsureCreatedAsync();
-    if (app.Configuration.GetValue("Database:Seed", false))
+    // Demo users share a public password, so seeding is refused in Production even if misconfigured.
+    if (app.Configuration.GetValue("Database:Seed", false) && !app.Environment.IsProduction())
         await DataSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
             TimeProvider.System.GetUtcNow().UtcDateTime, app.Logger);
 }
 
 // ---------- Middleware pipeline: order matters, each request flows top to bottom ----------
+if (behindProxy) app.UseForwardedHeaders();   // 0. real client IP before anything logs or rate-limits
 app.UseMiddleware<CorrelationIdMiddleware>(); // 1. tag every log line with a request id
 app.UseExceptionHandler();                    // 2. turn exceptions into ProblemDetails JSON
 app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 
-app.MapOpenApi();                             // /openapi/v1.json
-app.UseSwaggerUI(o => { o.SwaggerEndpoint("/openapi/v1.json", "SlotSync API v1"); o.RoutePrefix = "swagger"; });
+// API docs: on in Development, opt-in elsewhere (Swagger:Enabled) so production doesn't publish its surface.
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Swagger:Enabled", false))
+{
+    app.MapOpenApi();                         // /openapi/v1.json
+    app.UseSwaggerUI(o => { o.SwaggerEndpoint("/openapi/v1.json", "SlotSync API v1"); o.RoutePrefix = "swagger"; });
+}
 
 app.UseCors();
 app.UseAuthentication();                      // 3. who are you? (reads JWT -> HttpContext.User)

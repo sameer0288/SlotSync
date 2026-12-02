@@ -2,13 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCategories, useCities } from '../api/hooks'
 import { todayIn } from '../lib/format'
+import { defaultSearch, type SearchValues } from '../lib/search'
 import { Button, Input, Select } from './ui'
-
-export interface SearchValues { cityId: string; date: string; duration: string; attendees: string; categoryId: string; from: string; to: string }
-
-export const defaultSearch = (): SearchValues => ({
-  cityId: '', date: todayIn('Asia/Kolkata', 1), duration: '60', attendees: '2', categoryId: '', from: '', to: '',
-})
 
 // Search state lives in the URL (?cityId=1&date=...) so results are shareable and survive refresh.
 export function SearchForm({ initial, compact }: { initial?: SearchValues; compact?: boolean }) {

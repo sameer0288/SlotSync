@@ -232,6 +232,23 @@ namespace SlotSync.Infrastructure.Persistence.Migrations
                     b.ToTable("Cities");
                 });
 
+            modelBuilder.Entity("SlotSync.Domain.Entities.DocumentSequence", b =>
+                {
+                    b.Property<string>("Prefix")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NextValue")
+                        .HasColumnType("int");
+
+                    b.HasKey("Prefix", "Year");
+
+                    b.ToTable("DocumentSequences");
+                });
+
             modelBuilder.Entity("SlotSync.Domain.Entities.Location", b =>
                 {
                     b.Property<int>("Id")

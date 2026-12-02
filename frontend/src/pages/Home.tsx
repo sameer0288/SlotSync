@@ -17,7 +17,7 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-10">
-      <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-indigo-700 px-5 py-10 text-white sm:px-10 sm:py-14">
+      <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 px-5 py-10 text-white sm:px-10 sm:py-14">
         <p className="text-sm font-medium text-brand-100">Flexible workspace, by the hour</p>
         <h1 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
           Book a meeting room, desk or event space in minutes.

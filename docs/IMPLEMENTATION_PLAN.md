@@ -1,0 +1,28 @@
+# Implementation plan — Warehouse & Logistics upgrade
+
+Each milestone ends with: build, all tests (old + new), migration applied to the local DB, existing workspace flows smoke-tested in the browser, docs updated, one commit. Nothing is pushed to production; no deploy.
+
+| # | Milestone | Delivers | Depends on | Main risks |
+|---|---|---|---|---|
+| M1 | **Hardening + foundations** | Fix R1 (forwarded headers), R3 (`ExecuteInTransactionAsync`), R6/R7 (seed + Swagger dev-only), R11 (lint, CI action versions); `DocumentSequences`; state-machine helper; green theme + new sidebar shell (workspace pages re-themed, no behaviour change) | — | Re-theme touches every page → visual regressions (browser check each page) |
+| M2 | **RBAC** | Roles/Permissions/RolePermissions/UserRoles/UserWarehouses, migration of existing enum roles, `[RequirePermission]` policy provider + cached handler, `/auth/me` returns permissions, roles & users admin UI, escalation guard | M1 | Breaking existing role checks → keep old policies mapped onto permissions; existing integration tests must stay green |
+| M3 | **Warehouses, products, categories** | CRUD APIs + pages, bins/zones, product images (URL), barcode/SKU uniqueness; Testcontainers SQL Server test project | M2 | Testcontainers needs Podman socket on Windows |
+| M4 | **Inventory core** | Balances + ledger, stock in/out, reserve/release, adjustments with approval, transfers (out → in-transit → in), stock counts/reconciliation, movement history page; **concurrency test: 50 parallel stock-outs never go negative** | M3 | Locking/deadlocks → single-statement updates, consistent lock order (by BalanceId) for transfers |
+| M5 | **Inbound** | Suppliers, POs (approval, totals, tax), GRNs with partial/damaged/missing, inbound shipments | M4 | Over-receipt rules, rounding |
+| M6 | **Outbound** | Customers, sales orders (availability check + reservation), dispatch/shipments with validated lifecycle + history, delivery tracking page | M4 | Reservation leaks on cancel → release in same transaction; tests |
+| M7 | **Returns + finance** | Customer/supplier returns with inspection (damaged → `Damaged`, never sellable), purchase/sales invoices from orders, partial payments, outstanding balances | M5, M6 | Decimal rounding per line vs total → round per line, documented |
+| M8 | **Dashboard + analytics (reference design)** | Overview KPIs (all real), stock-flow chart (received vs dispatched, hatched bars, warehouse/category/date filters), stock alerts, shipment timeline, warehouse utilization (stacked by zone), analytics page; Vitest for key UI logic | M4–M7 | Slow aggregates → indexes from DATABASE_DESIGN, measure with DMVs |
+| M9 | **Seed, reliability, docs** | Realistic WMS seed via services, health checks for DB, backup/restore runbook, README rewrite (Mermaid diagrams, setup, API examples, roles), API_REFERENCE, SECURITY, DEPLOYMENT, AI_ROADMAP, FAILURE_RECOVERY; Implemented / Partial / Planned table | all | Docs drifting from code → written last, checked against Swagger |
+
+Spec milestones 1–14 map onto these: audit (done) → M1; DB design spread across M2–M7 (one migration per milestone); testing, performance, logging and deployment are part of **every** milestone rather than left to the end.
+
+## Out of scope for this upgrade (documented as Planned)
+Multi-tenancy (D2), refresh tokens / httpOnly cookies, real carrier APIs and live GPS tracking, real payment gateway, AI scanner/assistant (interfaces + roadmap only, D13), barcode camera scanning, email/SMS notifications, PDF invoice rendering, cloud deployment.
+
+## Size estimate
+Roughly 40 new tables, ~80 endpoints, ~30 pages, ~100 new tests. Built incrementally; each milestone is usable on its own.
+
+## Progress
+| Milestone | Status | Verified |
+|---|---|---|
+| M1 Hardening + foundations | ✅ Done | 43 unit + 15 integration tests pass; migration `AddDocumentSequences` applied to local DB (22,482 bookings intact); 15 pages checked in browser at 1366px and 375px, no console errors; lint 0 warnings |

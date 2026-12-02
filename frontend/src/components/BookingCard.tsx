@@ -18,11 +18,12 @@ export function BookingCard({ b, showUser }: { b: Booking; showUser?: boolean })
   const toast = useToast()
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [now] = useState(() => Date.now()) // snapshot at mount; the list refetches after every change
 
-  const upcoming = (b.status === 'Confirmed' || b.status === 'Pending') && new Date(b.startUtc) > new Date()
-  const hoursUntil = (new Date(b.startUtc).getTime() - Date.now()) / 3_600_000
+  const upcoming = (b.status === 'Confirmed' || b.status === 'Pending') && new Date(b.startUtc).getTime() > now
+  const hoursUntil = (new Date(b.startUtc).getTime() - now) / 3_600_000
   const refundable = b.paymentStatus === 'Succeeded' && hoursUntil >= b.freeCancellationHours
-  const holdLive = b.status === 'Pending' && b.holdExpiresUtc && new Date(b.holdExpiresUtc) > new Date()
+  const holdLive = b.status === 'Pending' && b.holdExpiresUtc && new Date(b.holdExpiresUtc).getTime() > now
 
   const cancel = useMutation({
     mutationFn: async () => (await api.delete<Booking>(`/bookings/${b.id}`)).data,
